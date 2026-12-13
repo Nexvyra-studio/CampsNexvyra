@@ -1,0 +1,240 @@
+@inject OrganizacaoService Organizacao
+@inject UsuarioAtual UsuarioAtual
+@inject NavigationManager Navegacao
+
+@* Organizadores do campeonato. O criador manda o link de convite pelo WhatsApp; quem abre
+   o link pede para organizar e o criador aprova ou recusa aqui. Aprovado pode fazer tudo
+   no campeonato. Só o criador convida, aprova, recusa, tira e devolve o acesso.
+   Usado na página do campeonato (interativa). *@
+<section class="card painel-lateral" id="organizadores">
+    <div class="painel-lateral-topo">
+        <h2 class="secao-titulo mb-0"><i class="bi bi-people-fill"></i> Organizadores <span class="contador">@Ativos.Count</span></h2>
+        <button type="button" class="btn-icone" title="Atualizar" @onclick="AtualizarAsync"><i class="bi bi-arrow-clockwise"></i></button>
+    </div>
+
+    @if (souCriador && convite is not null && Campeonato.Status != StatusCampeonato.Encerrado)
+    {
+        <div class="d-grid gap-2 mb-2">
+            <a class="btn btn-success" href="@LinkWhatsApp" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Convidar organizador</a>
+        </div>
+        <div class="d-flex gap-2 mb-2">
+            <input class="form-control form-control-sm" readonly value="@LinkConvite" aria-label="Link de convite de organizador" />
+            <button type="button" class="btn-icone" title="Gerar outro link" @onclick="() => confirmandoTroca = true"><i class="bi bi-arrow-repeat"></i></button>
+        </div>
+        <div class="form-text mb-3"><i class="bi bi-shield-lock"></i> Quem abrir o link pede para entrar e você aprova aqui. Aprovado pode mexer em tudo do campeonato.</div>
+
+        @if (confirmandoTroca)
+        {
+            <div class="alert alert-warning small mb-3">
+                <i class="bi bi-exclamation-triangle"></i> O link atual para de funcionar. Quem já organiza continua.
+                <div class="d-flex gap-2 mt-2">
+                    <button type="button" class="btn btn-sm btn-warning" @onclick="TrocarConviteAsync">Gerar outro link</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => confirmandoTroca = false">Cancelar</button>
+                </div>
+            </div>
+        }
+    }
+
+    @* Pedidos esperando aprovação (só o criador vê) *@
+    @if (souCriador && Pedidos.Any())
+    {
+        <div class="pedidos mb-3">
+            <div class="pedidos-titulo"><i class="bi bi-person-plus-fill"></i> Pediram para organizar</div>
+            @foreach (var p in Pedidos)
+            {
+                var pedido = p;
+                <div class="pedido">
+                    <div class="pedido-pessoa">
+                        <Avatar Nome="@pedido.Nome" Pequeno="true" />
+                        <span class="item-lateral-nome">@pedido.Nome</span>
+                        <a class="btn-icone whatsapp" href="@TelefoneFormatador.LinkWhatsApp(pedido.Telefone)" target="_blank" rel="noopener" title="Conferir no WhatsApp @TelefoneFormatador.Formatar(pedido.Telefone)"><i class="bi bi-whatsapp"></i></a>
+                    </div>
+                    <div class="pedido-botoes">
+                        <button type="button" class="btn btn-sm btn-success" @onclick="() => AprovarAsync(pedido.Codigo)"><i class="bi bi-check2"></i> Aprovar</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoverAsync(pedido.Codigo)"><i class="bi bi-x-lg"></i> Recusar</button>
+                    </div>
+                </div>
+            }
+            <div class="form-text">Só aprove quem você conhece. Na dúvida, confira pelo WhatsApp.</div>
+        </div>
+    }
+
+    <div class="lista-lateral">
+        @foreach (var o in Ativos)
+        {
+            var organizador = o;
+            var souEu = organizador.UsuarioCodigo == usuarioCodigo;   // sem botão de WhatsApp para si mesmo
+            <div class="item-lateral">
+                <Avatar Nome="@organizador.Nome" Pequeno="true" />
+                <span class="item-lateral-nome">
+                    @organizador.Nome
+                    @if (organizador.Criador)
+                    {
+                        <span class="selo-criador">criador</span>
+                    }
+                </span>
+                @if (removendoCodigo == organizador.Codigo && !organizador.Criador)
+                {
+                    <button type="button" class="btn btn-sm btn-danger" @onclick="() => RemoverAsync(organizador.Codigo)">Tirar</button>
+                    <button type="button" class="btn-icone" title="Cancelar" @onclick="() => removendoCodigo = null"><i class="bi bi-x-lg"></i></button>
+                }
+                else
+                {
+                    @if (!souEu)
+                    {
+                        <a class="btn-icone whatsapp" href="@TelefoneFormatador.LinkWhatsApp(organizador.Telefone)" target="_blank" rel="noopener" title="WhatsApp @TelefoneFormatador.Formatar(organizador.Telefone)"><i class="bi bi-whatsapp"></i></a>
+                    }
+                    @if (souCriador && !organizador.Criador)
+                    {
+                        <button type="button" class="btn-icone perigo" title="Tirar da organização" @onclick="() => removendoCodigo = organizador.Codigo"><i class="bi bi-trash3"></i></button>
+                    }
+                }
+            </div>
+        }
+    </div>
+
+    @* Tirados e recusados (só o criador vê): não entram de novo pelo link *@
+    @if (souCriador && Removidos.Any())
+    {
+        <details class="tirados">
+            <summary>Tirados e recusados (@Removidos.Count)</summary>
+            <div class="lista-lateral mt-2">
+                @foreach (var r in Removidos)
+                {
+                    var tirado = r;
+                    <div class="item-lateral">
+                        <Avatar Nome="@tirado.Nome" Pequeno="true" />
+                        <span class="item-lateral-nome">@tirado.Nome</span>
+                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => AprovarAsync(tirado.Codigo)">Devolver acesso</button>
+                    </div>
+                }
+            </div>
+            <div class="form-text">Quem está aqui não consegue entrar de novo pelo link.</div>
+        </details>
+    }
+
+    @if (!souCriador)
+    {
+        <div class="form-text mt-2">Só quem criou o campeonato convida ou tira organizadores.</div>
+    }
+
+    @* Quem ajuda a organizar pode sair sozinho *@
+    @if (SouAjudante)
+    {
+        @if (confirmandoSaida)
+        {
+            <div class="alert alert-warning small mt-2 mb-0">
+                <i class="bi bi-exclamation-triangle"></i> Você perde o acesso a este campeonato. Para voltar, precisa pedir de novo pelo link e @NomeDoCriador aprovar.
+                <div class="d-flex gap-2 mt-2">
+                    <button type="button" class="btn btn-sm btn-danger" disabled="@saindo" @onclick="SairAsync">Sair</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@saindo" @onclick="() => confirmandoSaida = false">Cancelar</button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <button type="button" class="btn btn-sm btn-outline-danger mt-2" @onclick="() => confirmandoSaida = true"><i class="bi bi-box-arrow-right"></i> Sair da organização</button>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Campeonato Campeonato { get; set; } = null!;
+
+    // Avisa a página quando os pedidos mudam (o aviso no topo some depois de aprovar ou recusar)
+    [Parameter] public EventCallback PedidosMudaram { get; set; }
+
+    private List<OrganizadorResumo> pessoas = new();
+    private string? convite;
+    private int? usuarioCodigo;
+    private bool souCriador;
+    private bool confirmandoTroca;
+    private int? removendoCodigo;
+    private bool confirmandoSaida;
+    private bool saindo;
+
+    private List<OrganizadorResumo> Ativos => pessoas.Where(p => p.Situacao == SituacaoCoorganizador.Ativo).ToList();
+    private List<OrganizadorResumo> Pedidos => pessoas.Where(p => p.Situacao == SituacaoCoorganizador.Pendente).ToList();
+    private List<OrganizadorResumo> Removidos => pessoas.Where(p => p.Situacao == SituacaoCoorganizador.Removido).ToList();
+
+    // Aprovado para ajudar (não é o criador)
+    private bool SouAjudante =>
+        !souCriador && usuarioCodigo is not null && Ativos.Any(p => !p.Criador && p.UsuarioCodigo == usuarioCodigo);
+
+    private string NomeDoCriador => pessoas.FirstOrDefault(p => p.Criador)?.Nome ?? "quem criou o campeonato";
+
+    private string LinkConvite => $"{Navegacao.BaseUri}campeonato/{Campeonato.Slug}/organizar/{convite}";
+
+    private string LinkWhatsApp
+    {
+        get
+        {
+            var texto = $"Quero sua ajuda para organizar o {Campeonato.Nome}! Entre pelo link e peça acesso que eu aprovo: {LinkConvite}";
+            return $"https://wa.me/?text={Uri.EscapeDataString(texto)}";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        usuarioCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (usuarioCodigo is null)
+            return;
+
+        souCriador = Campeonato.OrganizadorCodigo == usuarioCodigo;
+        convite = souCriador ? await Organizacao.ObterConviteAsync(Campeonato.Codigo, usuarioCodigo.Value) : null;
+        pessoas = await Organizacao.ListarAsync(Campeonato.Codigo);
+    }
+
+    // Botão de atualizar: recarrega a lista e o aviso de pedidos da página
+    private async Task AtualizarAsync()
+    {
+        await CarregarAsync();
+        await PedidosMudaram.InvokeAsync();
+    }
+
+    private async Task TrocarConviteAsync()
+    {
+        confirmandoTroca = false;
+        var usuarioCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (usuarioCodigo is null)
+            return;
+
+        convite = await Organizacao.TrocarConviteAsync(Campeonato.Codigo, usuarioCodigo.Value);
+    }
+
+    // Aprovar pedido ou devolver o acesso de quem foi tirado
+    private async Task AprovarAsync(int coorganizadorCodigo)
+    {
+        var usuarioCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (usuarioCodigo is null)
+            return;
+
+        await Organizacao.AprovarAsync(Campeonato.Codigo, usuarioCodigo.Value, coorganizadorCodigo);
+        await AtualizarAsync();
+    }
+
+    // Sair da organização (quem ajuda a organizar): volta para a lista de campeonatos
+    private async Task SairAsync()
+    {
+        saindo = true;
+        await Organizacao.SairAsync(Campeonato.Codigo);
+        Navegacao.NavigateTo("campeonatos?saiu=true");
+    }
+
+    // Recusar pedido ou tirar da organização
+    private async Task RemoverAsync(int coorganizadorCodigo)
+    {
+        removendoCodigo = null;
+        var usuarioCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (usuarioCodigo is null)
+            return;
+
+        await Organizacao.RemoverAsync(Campeonato.Codigo, usuarioCodigo.Value, coorganizadorCodigo);
+        await AtualizarAsync();
+    }
+}

@@ -1,0 +1,211 @@
+.premiacao-opcoes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.6rem;
+}
+
+.premiacao-opcao {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: 118px;
+    padding: 0.9rem 0.5rem 0.7rem;
+    border: 2px solid var(--linha);
+    border-radius: 0.9rem;
+    background: #fff;
+    color: var(--texto);
+    text-align: center;
+    transition: border-color 0.15s, background-color 0.15s, transform 0.08s, box-shadow 0.15s;
+}
+
+.premiacao-opcao:hover:not(:disabled) {
+    border-color: #c6d6f3;
+    box-shadow: 0 6px 16px rgba(11, 61, 145, 0.1);
+}
+
+.premiacao-opcao:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.premiacao-opcao.marcada {
+    border-color: var(--azul-quadra);
+    background: var(--azul-claro);
+    box-shadow: 0 0 0 3px rgba(47, 123, 234, 0.15);
+}
+
+.premiacao-opcao:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.premiacao-opcao:disabled.marcada {
+    opacity: 1;
+}
+
+.premiacao-medalhas {
+    display: flex;
+    justify-content: center;
+    min-height: 2rem;
+}
+
+.premiacao-medalhas .medalha + .medalha {
+    margin-left: -0.45rem;
+}
+
+.premiacao-titulo {
+    font-weight: 700;
+    color: var(--noite);
+    line-height: 1.15;
+}
+
+.premiacao-opcao.marcada .premiacao-titulo {
+    color: var(--azul-quadra);
+}
+
+.premiacao-sub {
+    font-size: 0.8rem;
+    color: var(--texto-suave);
+    line-height: 1.15;
+}
+
+.selo-sugerido {
+    position: absolute;
+    top: -0.6rem;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--amarelo);
+    color: var(--noite);
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+/* ---------- Rótulos e "1 2 3 em cada pódio" ---------- */
+.premiacao-rotulo {
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--texto-suave);
+    margin-bottom: 0.45rem;
+}
+
+.premiacao-cada {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-weight: 700;
+    color: var(--noite);
+}
+
+.premiacao-cada .medalha {
+    width: 1.6rem;
+    height: 1.6rem;
+    font-size: 0.8rem;
+}
+
+.premiacao-cada .medalha:last-of-type {
+    margin-right: 0.3rem;
+}
+
+/* ---------- Como sai o 3º lugar ---------- */
+.terceiro {
+    margin-top: 0.9rem;
+    padding: 0.75rem;
+    border-radius: 0.9rem;
+    background: #fdf5ee;
+    border: 1px solid #f3d9c3;
+}
+
+.terceiro-rotulo {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 700;
+    color: #7a3d0f;
+    margin-bottom: 0.55rem;
+}
+
+.terceiro-rotulo .medalha {
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.8rem;
+}
+
+.terceiro-opcoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.terceiro-opcao {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 3rem;
+    padding: 0.5rem 0.6rem;
+    border: 2px solid #f0d2b8;
+    border-radius: 0.75rem;
+    background: #fff;
+    color: #7a3d0f;
+    font-weight: 600;
+    font-size: 0.9rem;
+    line-height: 1.2;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.terceiro-opcao.marcada {
+    border-color: #c26a2e;
+    background: #fbe7d6;
+    color: #5a2a06;
+}
+
+.terceiro-opcao:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.terceiro-opcao:disabled.marcada {
+    opacity: 1;
+}
+
+.terceiro-trava {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.55rem;
+    font-size: 0.85rem;
+    color: #7a3d0f;
+}
+
+.premiacao-aviso {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    margin-top: 0.8rem;
+    font-size: 0.9rem;
+    color: var(--texto-suave);
+}
+
+@media (max-width: 575.98px) {
+    .premiacao-opcao {
+        min-height: 108px;
+        padding-inline: 0.3rem;
+    }
+
+    .premiacao-titulo {
+        font-size: 0.9rem;
+    }
+
+    .terceiro-opcoes {
+        grid-template-columns: 1fr;
+    }
+}

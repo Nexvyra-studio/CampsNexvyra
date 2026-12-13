@@ -1,0 +1,58 @@
+@using Campeonatos.web.Services
+@* Telão com todas as quadras lado a lado + próximos da fila *@
+<div class="tela">
+    <div class="topo">@NomeCampeonato</div>
+
+    <div class="grade" style="--colunas: @Math.Min(Quadras.Count, 3)">
+        @foreach (var q in Quadras)
+        {
+            <div class="quadra">
+                <div class="nome-quadra">@q.Quadra.Nome</div>
+                @if (q.Jogo is { Comecou: true } jogo)
+                {
+                    <div class="info">@jogo.DescricaoCurta @(jogo.SetAtual is { } s && jogo.Fase.MelhorDe > 1 ? $"· Set {s.Numero}" : "")</div>
+                    <div class="linha lado-a">
+                        <span class="dupla">@jogo.NomeA</span>
+                        @if (jogo.Fase.MelhorDe > 1) { <span class="sets">@jogo.SetsA</span> }
+                        <span class="pontos">@(jogo.SetAtual?.PontosDuplaA ?? 0)</span>
+                    </div>
+                    <div class="linha lado-b">
+                        <span class="dupla">@jogo.NomeB</span>
+                        @if (jogo.Fase.MelhorDe > 1) { <span class="sets">@jogo.SetsB</span> }
+                        <span class="pontos">@(jogo.SetAtual?.PontosDuplaB ?? 0)</span>
+                    </div>
+                }
+                else if (q.Jogo is { } proximo)
+                {
+                    <div class="espera">
+                        <div class="rotulo">Próximo jogo</div>
+                        <div>@proximo.NomeA</div>
+                        <div class="x">x</div>
+                        <div>@proximo.NomeB</div>
+                    </div>
+                }
+                else
+                {
+                    <div class="espera"><div class="rotulo">Quadra livre</div></div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (Fila.Any())
+    {
+        <div class="fila">
+            <span class="rotulo">Na fila</span>
+            @foreach (var f in Fila.Take(2))
+            {
+                <span class="item">@f.NomeA <b>x</b> @f.NomeB</span>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string NomeCampeonato { get; set; } = string.Empty;
+    [Parameter] public List<QuadraPainel> Quadras { get; set; } = new();
+    [Parameter] public List<JogoAoVivo> Fila { get; set; } = new();
+}

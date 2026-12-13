@@ -1,0 +1,78 @@
+@using Campeonatos.web.Services
+@* Placar ao vivo de uma quadra, estilo transmissão: dois painéis lado a lado (A azul, B vermelho),
+   "VS" no meio, quem está na frente brilha e o número "pula" a cada ponto. *@
+<div class="placar">
+    <div class="topo">
+        <span class="campeonato">@NomeCampeonato</span>
+        <span class="quadra"><i class="bi bi-geo-alt-fill"></i> @NomeQuadra</span>
+    </div>
+
+    <div class="info">
+        <span class="fase">@Jogo.Descricao</span>
+        @if (Jogo.SetAtual is { } set)
+        {
+            <span class="chip">Set @set.Numero · até @Jogo.PontosDoSet</span>
+        }
+        @foreach (var s in Jogo.Sets.Where(s => s.Numero < (Jogo.SetAtual?.Numero ?? int.MaxValue)))
+        {
+            <span class="chip parcial">Set @s.Numero: @s.PontosDuplaA-@s.PontosDuplaB</span>
+        }
+    </div>
+
+    <div class="confronto">
+        <div class="time time-a @(Lider == 'A' ? "lider" : "")">
+            <div class="nome">@Jogo.NomeA</div>
+            <div class="pontos" @key="PontosA">@PontosA</div>
+            @if (MostrarSets)
+            {
+                <div class="sets">Sets <b>@Jogo.SetsA</b></div>
+            }
+        </div>
+
+        <div class="vs">
+            @if (Jogo.VencedorSetAtual is not null)
+            {
+                <span class="fim-set">Fim de set</span>
+            }
+            else
+            {
+                <span>VS</span>
+            }
+        </div>
+
+        <div class="time time-b @(Lider == 'B' ? "lider" : "")">
+            <div class="nome">@Jogo.NomeB</div>
+            <div class="pontos" @key="PontosB">@PontosB</div>
+            @if (MostrarSets)
+            {
+                <div class="sets">Sets <b>@Jogo.SetsB</b></div>
+            }
+        </div>
+    </div>
+
+    <div class="proximo">
+        <span class="rotulo"><i class="bi bi-lightning-charge-fill"></i> Próximo jogo</span>
+        @if (Proximo is null)
+        {
+            <span class="jogo">—</span>
+        }
+        else
+        {
+            <span class="jogo">@Proximo.NomeA <b>x</b> @Proximo.NomeB</span>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public JogoAoVivo Jogo { get; set; } = null!;
+    [Parameter] public JogoAoVivo? Proximo { get; set; }
+    [Parameter] public string NomeCampeonato { get; set; } = string.Empty;
+    [Parameter] public string NomeQuadra { get; set; } = string.Empty;
+
+    private bool MostrarSets => Jogo.Fase.MelhorDe > 1;
+    private int PontosA => Jogo.SetAtual?.PontosDuplaA ?? 0;
+    private int PontosB => Jogo.SetAtual?.PontosDuplaB ?? 0;
+
+    // Quem está na frente no set atual (painel brilha)
+    private char? Lider => PontosA > PontosB ? 'A' : PontosB > PontosA ? 'B' : null;
+}

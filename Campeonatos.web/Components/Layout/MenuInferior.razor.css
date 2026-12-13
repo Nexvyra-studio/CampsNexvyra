@@ -1,0 +1,65 @@
+.menu-inferior {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 100;
+    display: flex;
+    background: #fff;
+    border-top: 1px solid var(--linha);
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+.menu-inferior ::deep .item {
+    flex: 1;
+    height: 4.2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    color: var(--texto-suave);
+    text-decoration: none;
+    font-size: 0.78rem;
+    font-weight: 600;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.menu-inferior ::deep .item .bi {
+    font-size: 1.35rem;
+    line-height: 1;
+}
+
+.menu-inferior ::deep .item.active {
+    color: var(--azul-quadra);
+}
+
+.menu-inferior ::deep .item.active > .bi {
+    background: var(--azul-claro);
+    border-radius: 999px;
+    padding: 0.15rem 1rem;
+}
+
+/* Botão "Novo" em destaque no meio */
+.menu-inferior ::deep .item-novo .bolha {
+    width: 48px;
+    height: 48px;
+    margin-top: -1.4rem;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--azul-quadra);
+    color: #fff;
+    box-shadow: 0 0 0 5px #fff;
+}
+
+.menu-inferior ::deep .item-novo.active .bolha {
+    background: var(--amarelo);
+    color: var(--noite);
+}
+
+@media (min-width: 992px) {
+    .menu-inferior {
+        display: none;
+    }
+}

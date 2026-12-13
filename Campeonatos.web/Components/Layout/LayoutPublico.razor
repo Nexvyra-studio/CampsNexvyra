@@ -1,0 +1,43 @@
+@inherits LayoutComponentBase
+
+@* Telas públicas e da área do atleta: barra no topo e conteúdo centralizado,
+   mais largo que o cartão de login para caber a lista de campeonatos *@
+<div class="publico">
+    <header class="publico-topo">
+        <div class="publico-topo-conteudo">
+            <a class="marca" href="perto">
+                <img src="favicon.svg" alt="" width="30" height="30" />
+                <span>Campeonatos</span>
+            </a>
+
+            <nav class="publico-nav" aria-label="Menu">
+                <NavLink class="item" href="perto" Match="NavLinkMatch.All">
+                    <i class="bi bi-geo-alt"></i> <span>Por perto</span>
+                </NavLink>
+
+                <AuthorizeView>
+                    <Authorized>
+                        <NavLink class="item" href="" Match="NavLinkMatch.All">
+                            <i class="bi bi-house-door"></i> <span>Minha área</span>
+                        </NavLink>
+                        <form action="sair" method="post" class="d-inline">
+                            <AntiforgeryToken />
+                            <button type="submit" class="item botao-sair" aria-label="Sair da conta">
+                                <i class="bi bi-box-arrow-right"></i>
+                            </button>
+                        </form>
+                    </Authorized>
+                    <NotAuthorized>
+                        <NavLink class="item item-entrar" href="entrar">
+                            <i class="bi bi-person"></i> <span>Entrar</span>
+                        </NavLink>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </nav>
+        </div>
+    </header>
+
+    <main class="publico-conteudo">
+        @Body
+    </main>
+</div>

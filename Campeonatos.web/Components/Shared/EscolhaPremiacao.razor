@@ -1,0 +1,176 @@
+@* Escolha da premiação.
+   - Pódios (MostrarDivisoes): 1 pódio, 2 (Ouro e Prata) ou 3 (Ouro, Prata e Bronze), cada um com 1º, 2º e 3º.
+   - Com 1 pódio: só o campeão, 1º e 2º, ou 1º, 2º e 3º.
+   - Com 3 lugares e semifinal: o 3º sai de um jogo entre os perdedores da semi ou fica dividido.
+   Usado na criação, na montagem das chaves e na edição do campeonato. *@
+<div class="premiacao">
+    @if (MostrarDivisoes)
+    {
+        <div class="premiacao-rotulo">Pódios</div>
+        <div class="premiacao-opcoes mb-3" role="radiogroup" aria-label="Pódios">
+            @for (var n = 1; n <= 3; n++)
+            {
+                var quantidade = n;
+                var cabe = quantidade <= MaximoDivisoes;
+                <button type="button" role="radio" aria-checked="@(Divisoes == quantidade ? "true" : "false")"
+                        class="premiacao-opcao @(Divisoes == quantidade ? "marcada" : "")"
+                        disabled="@(!cabe || Bloqueio is not null || DivisoesTravadas is not null)"
+                        @onclick="() => EscolherDivisoesAsync(quantidade)">
+                    @if (SugestaoDivisoes == quantidade)
+                    {
+                        <span class="selo-sugerido">sugerido</span>
+                    }
+                    <span class="premiacao-medalhas">
+                        @for (var m = 1; m <= quantidade; m++)
+                        {
+                            <span class="medalha medalha-@m"><i class="bi bi-trophy-fill"></i></span>
+                        }
+                    </span>
+                    <span class="premiacao-titulo">@PremiacaoRegras.TituloDivisoes(quantidade)</span>
+                    <span class="premiacao-sub">@(cabe ? PremiacaoRegras.SubDivisoes(quantidade) : $"a partir de {PremiacaoRegras.MinimoDuplas(quantidade)} duplas")</span>
+                </button>
+            }
+        </div>
+        @if (DivisoesTravadas is not null)
+        {
+            <div class="premiacao-aviso mb-3"><i class="bi bi-lock-fill"></i> @DivisoesTravadas</div>
+        }
+    }
+
+    @if (Divisoes > 1)
+    {
+        <div class="premiacao-cada"><span class="medalha medalha-1">1</span><span class="medalha medalha-2">2</span><span class="medalha medalha-3">3</span> em cada pódio</div>
+    }
+    else
+    {
+    @if (MostrarDivisoes)
+    {
+        <div class="premiacao-rotulo">Lugares</div>
+    }
+    <div class="premiacao-opcoes" role="radiogroup" aria-label="Premiação">
+        @for (var n = 1; n <= 3; n++)
+        {
+            var lugares = n;
+            var cabe = lugares <= MaximoLugares;
+            <button type="button" role="radio" aria-checked="@(Lugares == lugares ? "true" : "false")"
+                    class="premiacao-opcao @(Lugares == lugares ? "marcada" : "")"
+                    disabled="@(!cabe || Bloqueio is not null)"
+                    @onclick="() => EscolherLugaresAsync(lugares)">
+                @if (Sugestao == lugares)
+                {
+                    <span class="selo-sugerido">sugerido</span>
+                }
+                <span class="premiacao-medalhas">
+                    @for (var m = 1; m <= lugares; m++)
+                    {
+                        <span class="medalha medalha-@m">@m</span>
+                    }
+                </span>
+                <span class="premiacao-titulo">@PremiacaoRegras.Titulo(lugares)</span>
+                <span class="premiacao-sub">@(cabe ? PremiacaoRegras.Medalhas(lugares) : $"precisa de {lugares} duplas")</span>
+            </button>
+        }
+    </div>
+    }
+
+    @if (Bloqueio is not null)
+    {
+        <div class="premiacao-aviso"><i class="bi bi-lock-fill"></i> @Bloqueio</div>
+    }
+    else if (Lugares == 3 || Divisoes > 1)
+    {
+        @if (TemSemifinal == false)
+        {
+            <div class="premiacao-aviso"><i class="bi bi-info-circle"></i> Sem semifinal: o 3º lugar sai pela classificação dos grupos.</div>
+        }
+        else
+        {
+            <div class="terceiro">
+                <span class="terceiro-rotulo"><span class="medalha medalha-3">3</span> Como sai o 3º lugar</span>
+                <div class="terceiro-opcoes" role="radiogroup" aria-label="Como sai o 3º lugar">
+                    <button type="button" role="radio" aria-checked="@(DisputaTerceiro ? "true" : "false")" disabled="@(TerceiroTravado is not null)"
+                            class="terceiro-opcao @(DisputaTerceiro ? "marcada" : "")" @onclick="() => EscolherDisputaAsync(true)">
+                        <i class="bi bi-flag-fill"></i> Jogo entre os perdedores da semi
+                    </button>
+                    <button type="button" role="radio" aria-checked="@(!DisputaTerceiro ? "true" : "false")" disabled="@(TerceiroTravado is not null)"
+                            class="terceiro-opcao @(!DisputaTerceiro ? "marcada" : "")" @onclick="() => EscolherDisputaAsync(false)">
+                        <i class="bi bi-people-fill"></i> Os dois ficam em 3º
+                    </button>
+                </div>
+                @if (TerceiroTravado is not null)
+                {
+                    <div class="terceiro-trava"><i class="bi bi-lock-fill"></i> @TerceiroTravado</div>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public int Lugares { get; set; } = 3;
+    [Parameter] public EventCallback<int> LugaresChanged { get; set; }
+
+    [Parameter] public bool DisputaTerceiro { get; set; } = true;
+    [Parameter] public EventCallback<bool> DisputaTerceiroChanged { get; set; }
+
+    // null = ainda não se sabe (criação); false = mata-mata sem semifinal (ou sem mata-mata)
+    [Parameter] public bool? TemSemifinal { get; set; }
+
+    // Quantos lugares cabem (não dá para premiar mais lugares do que duplas)
+    [Parameter] public int MaximoLugares { get; set; } = 3;
+
+    // Opção sugerida pelo sistema (mostra o selo "sugerido")
+    [Parameter] public int? Sugestao { get; set; }
+
+    // Motivo para não deixar mudar nada da premiação
+    [Parameter] public string? Bloqueio { get; set; }
+
+    // Motivo para não deixar mudar só o "como sai o 3º lugar" (ex.: o jogo pelo 3º já começou)
+    [Parameter] public string? TerceiroTravado { get; set; }
+
+    // Pódios Ouro, Prata e Bronze (1 = um pódio só, como sempre foi). Com mais de um, todo pódio vai até o 3º.
+    [Parameter] public bool MostrarDivisoes { get; set; }
+    [Parameter] public int Divisoes { get; set; } = 1;
+    [Parameter] public EventCallback<int> DivisoesChanged { get; set; }
+
+    // Quantos pódios cabem (pelas duplas) e qual o sistema sugere
+    [Parameter] public int MaximoDivisoes { get; set; } = 3;
+    [Parameter] public int? SugestaoDivisoes { get; set; }
+
+    // Motivo para não deixar mudar os pódios (ex.: chaves já montadas)
+    [Parameter] public string? DivisoesTravadas { get; set; }
+
+    private async Task EscolherDivisoesAsync(int divisoes)
+    {
+        if (divisoes == Divisoes || divisoes > MaximoDivisoes || Bloqueio is not null || DivisoesTravadas is not null)
+            return;
+
+        Divisoes = divisoes;
+        await DivisoesChanged.InvokeAsync(divisoes);
+
+        // Com mais de um pódio, todos vão até o 3º lugar
+        if (divisoes > 1 && Lugares != 3)
+        {
+            Lugares = 3;
+            await LugaresChanged.InvokeAsync(3);
+        }
+    }
+
+    private async Task EscolherLugaresAsync(int lugares)
+    {
+        if (lugares == Lugares || lugares > MaximoLugares || Bloqueio is not null)
+            return;
+
+        Lugares = lugares;
+        await LugaresChanged.InvokeAsync(lugares);
+    }
+
+    private async Task EscolherDisputaAsync(bool disputa)
+    {
+        if (disputa == DisputaTerceiro || Bloqueio is not null || TerceiroTravado is not null)
+            return;
+
+        DisputaTerceiro = disputa;
+        await DisputaTerceiroChanged.InvokeAsync(disputa);
+    }
+}

@@ -1,0 +1,133 @@
+@page "/campeonatos"
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject UsuarioAtual UsuarioAtual
+
+<PageTitle>Campeonatos que organizo</PageTitle>
+
+<CabecalhoPagina Titulo="Campeonatos que organizo">
+    <Acoes>
+        <a class="btn btn-primary d-none d-lg-inline-flex" href="campeonatos/novo"><i class="bi bi-plus-lg"></i> Novo campeonato</a>
+    </Acoes>
+</CabecalhoPagina>
+
+@if (SemAcesso)
+{
+    <div class="alert alert-warning aviso-acao"><i class="bi bi-exclamation-triangle"></i> Você não faz mais parte da organização daquele campeonato.</div>
+}
+
+@if (Saiu)
+{
+    <div class="alert alert-success aviso-acao"><i class="bi bi-check2-circle"></i> Você saiu da organização do campeonato.</div>
+}
+
+@if (campeonatos is null)
+{
+    <p class="text-muted">Carregando...</p>
+}
+else if (!campeonatos.Any())
+{
+    <EstadoVazio Icone="bi-trophy" Titulo="Nenhum campeonato ainda"
+                 Texto="Crie o primeiro para começar.">
+        <a class="btn btn-primary btn-lg" href="campeonatos/novo"><i class="bi bi-plus-lg"></i> Criar campeonato</a>
+    </EstadoVazio>
+}
+else
+{
+    @foreach (var grupo in Grupos)
+    {
+        @if (grupo.Titulo is not null)
+        {
+            <h2 class="secao-titulo lista-grupo"><i class="bi @grupo.Icone"></i> @grupo.Titulo <span class="contador">@grupo.Itens.Count</span></h2>
+        }
+
+        <div class="row g-3 mb-4">
+            @foreach (var c in grupo.Itens)
+            {
+                <div class="col-12 col-md-6 col-xl-4">
+                    <a class="card h-100 text-decoration-none text-reset card-campeonato" href="campeonatos/@c.Codigo">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                <h3 class="card-title mb-0">@c.Nome</h3>
+                                <span class="badge @StatusCampeonatoTexto.Cor(c.Status)">@StatusCampeonatoTexto.Texto(c.Status)</span>
+                            </div>
+
+                            @if (!c.Criador)
+                            {
+                                <div class="small text-muted mb-1"><i class="bi bi-person"></i> Criado por @c.CriadorNome</div>
+                            }
+
+                            <div class="d-flex flex-wrap gap-3 small text-muted mb-3">
+                                @if (c.DataCampeonato is not null)
+                                {
+                                    <span><i class="bi bi-calendar-event"></i> @c.DataCampeonato.Value.ToString("dd/MM/yyyy")</span>
+                                }
+                                <span><i class="bi bi-geo-alt"></i> @(c.Modalidade == Modalidade.Areia ? "Areia" : "Quadra")</span>
+                            </div>
+
+                            @* Barra de progresso das 5 etapas *@
+                            <div class="progresso-etapas mt-auto" aria-hidden="true">
+                                @for (var i = 0; i < 5; i++)
+                                {
+                                    <span class="@(i < (int)c.Status ? "feita" : i == (int)c.Status ? "atual" : "")"></span>
+                                }
+                            </div>
+                            <div class="small mt-2 fw-semibold text-primary">
+                                @(c.Status == StatusCampeonato.Encerrado ? "Ver o resultado" : $"Próximo passo: {StatusCampeonatoTexto.ProximaAcao(c.Status).ToLowerInvariant()}")
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    // Veio de uma tela de campeonato em que foi tirado da organização
+    [SupplyParameterFromQuery(Name = "semacesso")] public bool SemAcesso { get; set; }
+
+    // Saiu da organização de um campeonato por conta própria
+    [SupplyParameterFromQuery(Name = "saiu")] public bool Saiu { get; set; }
+
+    // Só o que o cartão mostra (do criador, só o nome)
+    public record Cartao(int Codigo, string Nome, StatusCampeonato Status, DateOnly? DataCampeonato, Modalidade Modalidade, bool Criador, string CriadorNome);
+
+    private record Grupo(string? Titulo, string Icone, List<Cartao> Itens);
+
+    private List<Cartao>? campeonatos;
+
+    // Separa os que criei dos que ajudo a organizar (sem título quando só tem os meus)
+    private List<Grupo> Grupos
+    {
+        get
+        {
+            var meus = campeonatos!.Where(c => c.Criador).ToList();
+            var ajudo = campeonatos!.Where(c => !c.Criador).ToList();
+            if (!ajudo.Any())
+                return new List<Grupo> { new(null, "", meus) };
+
+            var grupos = new List<Grupo>();
+            if (meus.Any())
+                grupos.Add(new Grupo("Criados por você", "bi-trophy", meus));
+            grupos.Add(new Grupo("Você ajuda a organizar", "bi-people", ajudo));
+            return grupos;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var usuarioCodigo = await UsuarioAtual.ObterCodigoAsync();
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        // Os que criei e os que ajudo a organizar
+        campeonatos = await db.Campeonatos
+            .Where(OrganizacaoService.QuemOrganiza(usuarioCodigo))
+            .OrderBy(c => c.Status == StatusCampeonato.Encerrado)
+            .ThenByDescending(c => c.DataCampeonato)
+            .ThenBy(c => c.Nome)
+            .Select(c => new Cartao(c.Codigo, c.Nome, c.Status, c.DataCampeonato, c.Modalidade,
+                                    c.OrganizadorCodigo == usuarioCodigo, c.Organizador.Nome))
+            .ToListAsync();
+    }
+}

@@ -1,0 +1,230 @@
+@page "/campeonato/{Slug}/ao-vivo/tabela"
+@layout Campeonatos.web.Components.AoVivo.LayoutAoVivo
+@rendermode InteractiveServer
+@implements IDisposable
+@using Campeonatos.web.Components.AoVivo
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject AoVivoService AoVivo
+
+@* Segunda (e última) tela do QR code: classificação, mata-mata e jogos em tempo real.
+   SEGURANÇA: pública, SÓ LEITURA, só nomes e placar, sem links para o resto do sistema.
+   Atualiza sozinha a cada 5 segundos (sem pular a rolagem da página). *@
+
+<PageTitle>@(campeonato is null ? "Tabela" : $"{campeonato.Nome} - tabela")</PageTitle>
+
+@if (carregando)
+{
+    <div class="text-center py-5 opacity-75">Carregando...</div>
+}
+else if (campeonato is null)
+{
+    <div class="text-center py-5">Campeonato não encontrado.</div>
+}
+else
+{
+    <AbasAoVivo Slug="@Slug" NomeCampeonato="@campeonato.Nome" Atual="tabela" Quadra="@Quadra" />
+
+    @if (!classificacao.Any())
+    {
+        <div class="bloco text-center opacity-75">As chaves ainda não foram sorteadas.</div>
+    }
+    else
+    {
+        @* ---------- Resultado (campeonato encerrado) ---------- *@
+        @if (podio.Any())
+        {
+            <h2 class="titulo-bloco">@PremiacaoRegras.TituloResultado(podio)</h2>
+            <div class="bloco">
+                <Podio Lugares="podio" Escuro="true" />
+            </div>
+        }
+
+        @* ---------- Classificação ---------- *@
+        <h2 class="titulo-bloco">Classificação</h2>
+        @foreach (var chave in classificacao)
+        {
+            <div class="bloco">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <strong>@chave.NomeChave</strong>
+                    @if (chave.JogosFaltando > 0)
+                    {
+                        <span class="small opacity-75">faltam @chave.JogosFaltando jogos</span>
+                    }
+                </div>
+                <table class="tabela-ao-vivo">
+                    <thead>
+                        <tr><th>#</th><th class="text-start">Dupla</th><th>J</th><th>V</th><th>SS</th><th>SP</th></tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < chave.Linhas.Count; i++)
+                        {
+                            var l = chave.Linhas[i];
+                            <tr class="@ClasseDaLinha(l.DuplaCodigo)">
+                                <td>@(i + 1)º</td>
+                                <td class="text-start">@l.Nome</td>
+                                <td>@l.Jogos</td>
+                                <td class="fw-bold">@l.Vitorias</td>
+                                <td>@l.SaldoSets</td>
+                                <td>@l.SaldoPontos</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @if (divisoes.Any())
+        {
+            <div class="legenda-ao-vivo mb-3">
+                <span class="divisao-0">Ouro</span>
+                <span class="divisao-1">Prata</span>
+                @if (divisoes.Values.Contains(2))
+                {
+                    <span class="divisao-2">Bronze</span>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="small opacity-75 mb-3">Destacados: quem está se classificando. J jogos, V vitórias, SS saldo de sets, SP saldo de pontos.</p>
+        }
+
+        @* ---------- Mata-mata ---------- *@
+        @if (mataMata.Any())
+        {
+            <h2 class="titulo-bloco">Mata-mata</h2>
+            @foreach (var fase in mataMata)
+            {
+                <div class="bloco">
+                    <strong class="d-block mb-2">
+                        @if (divisoes.Any())
+                        {
+                            <span class="selo-divisao divisao-@fase.Divisao">@PremiacaoRegras.NomeDivisao(fase.Divisao)</span>
+                        }
+                        @PremiacaoRegras.NomeBase(fase.Nome)
+                    </strong>
+                    @if (!fase.Confrontos.Any())
+                    {
+                        <div class="small opacity-75">Aguardando a fase anterior.</div>
+                    }
+                    @foreach (var c in fase.Confrontos)
+                    {
+                        <div class="jogo">
+                            <span class="@(c.VenceuA == true ? "venceu" : "")">@(c.NomeA ?? "—")</span>
+                            <span class="placar">@(c.Placar ?? "x")</span>
+                            <span class="@(c.VenceuA == false ? "venceu" : "") text-end">@(c.NomeB ?? (c.PassaDireto ? "passa direto" : "—"))</span>
+                        </div>
+                    }
+                </div>
+            }
+        }
+
+        @* ---------- Jogos da fase de grupos ---------- *@
+        <h2 class="titulo-bloco">Jogos da fase de grupos</h2>
+        @foreach (var chave in jogos.GroupBy(j => j.Chave))
+        {
+            <div class="bloco">
+                <strong class="d-block mb-1">@chave.Key</strong>
+                @foreach (var rodada in chave.GroupBy(j => j.Rodada))
+                {
+                    <div class="rodada">Rodada @rodada.Key</div>
+                    @foreach (var j in rodada)
+                    {
+                        <div class="jogo @(j.Status == StatusPartida.EmAndamento ? "jogando" : "")">
+                            <span class="@(j.VenceuA == true ? "venceu" : "")">@j.NomeA</span>
+                            <span class="placar">
+                                @if (j.Status == StatusPartida.EmAndamento)
+                                {
+                                    <span class="selo-jogando">@(j.Quadra ?? "ao vivo")</span>
+                                }
+                                @(j.Placar ?? (j.Quadra is not null ? "próximo" : "x"))
+                            </span>
+                            <span class="@(j.VenceuA == false ? "venceu" : "") text-end">@j.NomeB</span>
+                        </div>
+                    }
+                }
+            </div>
+        }
+    }
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+    [SupplyParameterFromQuery(Name = "quadra")] public string? Quadra { get; set; }
+
+    private Campeonato? campeonato;
+    private bool carregando = true;
+    private List<ClassificacaoChave> classificacao = new();
+    private HashSet<int> classificados = new();
+    private List<FaseMataMata> mataMata = new();
+    private List<JogoTabela> jogos = new();
+    private List<LugarPodio> podio = new();
+    private Dictionary<int, int> divisoes = new();   // com pódios Ouro/Prata/Bronze: divisão de cada dupla
+    private Timer? atualizador;
+    private int atualizando;   // 1 enquanto uma atualização está rodando
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        campeonato = await db.Campeonatos.AsNoTracking().FirstOrDefaultAsync(c => c.Slug == Slug);
+
+        if (campeonato is not null)
+            await AtualizarAsync();
+
+        carregando = false;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender && campeonato is not null)
+        {
+            atualizador = new Timer(async _ =>
+            {
+                // A anterior ainda não terminou (banco lento): pula esta vez em vez de acumular
+                if (Interlocked.Exchange(ref atualizando, 1) == 1)
+                    return;
+
+                try
+                {
+                    await InvokeAsync(async () =>
+                    {
+                        await AtualizarAsync();
+                        StateHasChanged();
+                    });
+                }
+                catch
+                {
+                    // Falhou uma vez (rede/banco): a próxima tenta de novo
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref atualizando, 0);
+                }
+            }, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+        }
+    }
+
+    private async Task AtualizarAsync()
+    {
+        if (campeonato is null)
+            return;
+
+        // Mesma resposta para todos os celulares (calculada uma vez a cada poucos segundos)
+        var tabela = await AoVivo.ObterTabelaAsync(campeonato.Codigo);
+        classificacao = tabela.Classificacao;
+        classificados = tabela.Classificados;
+        mataMata = tabela.MataMata;
+        jogos = tabela.Jogos;
+        podio = tabela.Podio;
+        divisoes = tabela.Divisoes;
+    }
+
+    // Destaque na classificação: a divisão da dupla (com pódios) ou quem está se classificando
+    private string ClasseDaLinha(int duplaCodigo)
+    {
+        if (divisoes.Any())
+            return divisoes.TryGetValue(duplaCodigo, out var d) ? $"divisao-{d}" : "";
+        return classificados.Contains(duplaCodigo) ? "classificado" : "";
+    }
+
+    public void Dispose() => atualizador?.Dispose();
+}

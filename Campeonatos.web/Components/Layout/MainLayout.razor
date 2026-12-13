@@ -1,0 +1,39 @@
+@inherits LayoutComponentBase
+
+<div class="page">
+    @* Computador: menu lateral *@
+    <aside class="sidebar">
+        <NavMenu />
+    </aside>
+
+    <div class="area-principal">
+        @* Celular/tablet: barra do topo *@
+        <header class="topo-mobile">
+            <a class="marca" href="">
+                <img src="favicon.svg" alt="" width="28" height="28" />
+                <span>Campeonatos</span>
+            </a>
+            <AuthorizeView>
+                <form action="sair" method="post" class="ms-auto">
+                    <AntiforgeryToken />
+                    <button type="submit" class="botao-sair" aria-label="Sair da conta">
+                        <i class="bi bi-box-arrow-right"></i> Sair
+                    </button>
+                </form>
+            </AuthorizeView>
+        </header>
+
+        <main class="content">
+            @Body
+        </main>
+    </div>
+
+    @* Celular/tablet: menu embaixo *@
+    <MenuInferior />
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Algo deu errado nesta tela.
+    <a href="." class="reload">Recarregar</a>
+    <span class="dismiss">🗙</span>
+</div>

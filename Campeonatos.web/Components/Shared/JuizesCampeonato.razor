@@ -1,0 +1,157 @@
+@inject ArbitroService Arbitros
+@inject UsuarioAtual UsuarioAtual
+@inject NavigationManager Navegacao
+
+@* Juízes do campeonato: link de convite para mandar no WhatsApp e lista de quem aceitou.
+   Usado na página do campeonato (interativa). *@
+<section class="card painel-lateral" id="juizes">
+    <div class="painel-lateral-topo">
+        <h2 class="secao-titulo mb-0"><i class="bi bi-flag-fill"></i> Juízes <span class="contador">@juizes.Count</span></h2>
+        <button type="button" class="btn-icone" title="Atualizar" @onclick="CarregarAsync"><i class="bi bi-arrow-clockwise"></i></button>
+    </div>
+
+    @if (convite is not null)
+    {
+        <div class="d-grid gap-2 mb-2">
+            <a class="btn btn-success" href="@LinkWhatsApp" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Convidar juiz</a>
+        </div>
+        <div class="d-flex gap-2 mb-3">
+            <input class="form-control form-control-sm" readonly value="@LinkConvite" aria-label="Link de convite de juiz" />
+            <a class="btn-icone" href="@($"campeonato/{Campeonato.Slug}/arbitro")" target="_blank" title="Área do juiz"><i class="bi bi-box-arrow-up-right"></i></a>
+            <button type="button" class="btn-icone" title="Gerar outro link" @onclick="() => confirmandoTroca = true"><i class="bi bi-arrow-repeat"></i></button>
+        </div>
+
+        @if (confirmandoTroca)
+        {
+            <div class="alert alert-warning small mb-3">
+                <i class="bi bi-exclamation-triangle"></i> O link atual para de funcionar. Quem já é juiz continua.
+                <div class="d-flex gap-2 mt-2">
+                    <button type="button" class="btn btn-sm btn-warning" @onclick="TrocarConviteAsync">Gerar outro link</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => confirmandoTroca = false">Cancelar</button>
+                </div>
+            </div>
+        }
+    }
+
+    @if (!juizes.Any())
+    {
+        <div class="vazio-lateral"><i class="bi bi-person-badge"></i> Nenhum juiz ainda</div>
+    }
+    else
+    {
+        <div class="lista-lateral">
+            @foreach (var j in juizes)
+            {
+                var juiz = j;
+                <div class="item-lateral">
+                    <Avatar Nome="@juiz.Nome" Pequeno="true" />
+                    <span class="item-lateral-nome">@juiz.Nome</span>
+                    @if (removendoCodigo == juiz.Codigo)
+                    {
+                        <button type="button" class="btn btn-sm btn-danger" @onclick="() => RemoverAsync(juiz.Codigo)">Remover</button>
+                        <button type="button" class="btn-icone" title="Cancelar" @onclick="() => removendoCodigo = null"><i class="bi bi-x-lg"></i></button>
+                    }
+                    else
+                    {
+                        <a class="btn-icone whatsapp" href="@TelefoneFormatador.LinkWhatsApp(juiz.Telefone)" target="_blank" rel="noopener" title="WhatsApp @TelefoneFormatador.Formatar(juiz.Telefone)"><i class="bi bi-whatsapp"></i></a>
+                        <button type="button" class="btn-icone perigo" title="Remover juiz" @onclick="() => removendoCodigo = juiz.Codigo"><i class="bi bi-trash3"></i></button>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @* Tirados: não entram de novo pelo link; dá para devolver o acesso se foi engano *@
+    @if (removidos.Any())
+    {
+        <details class="tirados">
+            <summary>Tirados (@removidos.Count)</summary>
+            <div class="lista-lateral mt-2">
+                @foreach (var r in removidos)
+                {
+                    var tirado = r;
+                    <div class="item-lateral">
+                        <Avatar Nome="@tirado.Nome" Pequeno="true" />
+                        <span class="item-lateral-nome">@tirado.Nome</span>
+                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => DevolverAsync(tirado.Codigo)">Devolver acesso</button>
+                    </div>
+                }
+            </div>
+            <div class="form-text">Quem foi tirado não consegue entrar de novo pelo link.</div>
+        </details>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Campeonato Campeonato { get; set; } = null!;
+
+    private List<JuizResumo> juizes = new();
+    private List<JuizResumo> removidos = new();
+    private string? convite;
+    private bool confirmandoTroca;
+    private int? removendoCodigo;
+
+    private string LinkConvite => $"{Navegacao.BaseUri}campeonato/{Campeonato.Slug}/juiz/{convite}";
+
+    private string LinkWhatsApp
+    {
+        get
+        {
+            var data = Campeonato.DataCampeonato is { } d ? $" no dia {d:dd/MM}" : "";
+            var texto = $"Você foi convidado para ser juiz do {Campeonato.Nome}{data}! Aceite pelo link: {LinkConvite}";
+            return $"https://wa.me/?text={Uri.EscapeDataString(texto)}";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        var organizadorCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (organizadorCodigo is null)
+            return;
+
+        convite = await Arbitros.ObterConviteAsync(Campeonato.Codigo, organizadorCodigo.Value);
+        await CarregarListasAsync();
+    }
+
+    private async Task CarregarListasAsync()
+    {
+        juizes = await Arbitros.ListarAsync(Campeonato.Codigo);
+        removidos = await Arbitros.ListarAsync(Campeonato.Codigo, removidos: true);
+    }
+
+    private async Task TrocarConviteAsync()
+    {
+        confirmandoTroca = false;
+        var organizadorCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (organizadorCodigo is null)
+            return;
+
+        convite = await Arbitros.TrocarConviteAsync(Campeonato.Codigo, organizadorCodigo.Value);
+    }
+
+    private async Task RemoverAsync(int arbitroCodigo)
+    {
+        removendoCodigo = null;
+        var organizadorCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (organizadorCodigo is null)
+            return;
+
+        await Arbitros.RemoverAsync(Campeonato.Codigo, organizadorCodigo.Value, arbitroCodigo);
+        await CarregarListasAsync();
+    }
+
+    private async Task DevolverAsync(int arbitroCodigo)
+    {
+        var organizadorCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (organizadorCodigo is null)
+            return;
+
+        await Arbitros.DevolverAsync(Campeonato.Codigo, organizadorCodigo.Value, arbitroCodigo);
+        await CarregarListasAsync();
+    }
+}

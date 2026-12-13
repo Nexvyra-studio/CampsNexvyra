@@ -1,0 +1,58 @@
+@inject MunicipioService Municipios
+
+@* Estado + cidade da lista do IBGE (evita cidade digitada errado).
+   Só funciona em página interativa (a lista de cidades muda quando troca o estado).
+   Uso: <SeletorCidade @bind-Uf="x.Uf" @bind-Cidade="x.Cidade" /> *@
+<div class="row">
+    <div class="col-4 col-sm-3 mb-3">
+        <label class="form-label" for="@($"{Id}-uf")">Estado</label>
+        <select id="@($"{Id}-uf")" class="form-select" @bind="uf" @bind:after="UfAlteradaAsync">
+            <option value="">UF</option>
+            @foreach (var item in Municipios.Ufs)
+            {
+                <option value="@item">@item</option>
+            }
+        </select>
+    </div>
+    <div class="col-8 col-sm-9 mb-3">
+        <label class="form-label" for="@($"{Id}-cidade")">Cidade</label>
+        <select id="@($"{Id}-cidade")" class="form-select" @bind="cidade" @bind:after="CidadeAlteradaAsync" disabled="@(string.IsNullOrEmpty(uf))">
+            <option value="">@(string.IsNullOrEmpty(uf) ? "Escolha o estado primeiro" : "Escolha a cidade")</option>
+            @foreach (var m in Municipios.DaUf(uf))
+            {
+                <option value="@m.Nome">@m.Nome</option>
+            }
+        </select>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string? Uf { get; set; }
+    [Parameter] public EventCallback<string?> UfChanged { get; set; }
+    [Parameter] public string? Cidade { get; set; }
+    [Parameter] public EventCallback<string?> CidadeChanged { get; set; }
+
+    // Prefixo dos ids, para poder ter mais de um seletor na mesma tela
+    [Parameter] public string Id { get; set; } = "local";
+
+    private string? uf;
+    private string? cidade;
+
+    protected override void OnParametersSet()
+    {
+        uf = Uf;
+        cidade = Cidade;
+    }
+
+    private async Task UfAlteradaAsync()
+    {
+        cidade = null;
+        await UfChanged.InvokeAsync(string.IsNullOrEmpty(uf) ? null : uf);
+        await CidadeChanged.InvokeAsync(null);
+    }
+
+    private async Task CidadeAlteradaAsync()
+    {
+        await CidadeChanged.InvokeAsync(string.IsNullOrEmpty(cidade) ? null : cidade);
+    }
+}

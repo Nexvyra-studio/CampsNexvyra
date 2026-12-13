@@ -1,0 +1,62 @@
+@* Navegação entre páginas de uma lista: "1–20 de 200   ‹ 1 2 3 … 10 ›" *@
+@if (Total > TamanhoPagina)
+{
+    <nav class="paginacao" aria-label="Páginas">
+        <span class="paginacao-info"><strong>@Inicio–@Fim</strong> de @Total</span>
+        <div class="paginacao-botoes">
+            <button type="button" class="paginacao-botao" disabled="@(Pagina <= 1)" @onclick="() => IrAsync(Pagina - 1)" aria-label="Página anterior">
+                <i class="bi bi-chevron-left"></i>
+            </button>
+            @foreach (var numero in Numeros)
+            {
+                var p = numero;
+                if (p == 0)
+                {
+                    <span class="paginacao-reticencias">…</span>
+                }
+                else
+                {
+                    <button type="button" class="paginacao-botao numero @(p == Pagina ? "ativa" : "")" aria-current="@(p == Pagina ? "page" : null)" @onclick="() => IrAsync(p)">@p</button>
+                }
+            }
+            <span class="paginacao-celular">@Pagina / @TotalPaginas</span>
+            <button type="button" class="paginacao-botao" disabled="@(Pagina >= TotalPaginas)" @onclick="() => IrAsync(Pagina + 1)" aria-label="Próxima página">
+                <i class="bi bi-chevron-right"></i>
+            </button>
+        </div>
+    </nav>
+}
+
+@code {
+    [Parameter] public int Pagina { get; set; } = 1;
+    [Parameter] public EventCallback<int> PaginaChanged { get; set; }
+    [Parameter] public int Total { get; set; }
+    [Parameter] public int TamanhoPagina { get; set; } = 20;
+
+    private int TotalPaginas => Math.Max(1, (int)Math.Ceiling(Total / (double)TamanhoPagina));
+    private int Inicio => (Pagina - 1) * TamanhoPagina + 1;
+    private int Fim => Math.Min(Pagina * TamanhoPagina, Total);
+
+    // Primeira, última e as vizinhas da atual; 0 = "…"
+    private IEnumerable<int> Numeros
+    {
+        get
+        {
+            var total = TotalPaginas;
+            var anterior = 0;
+            for (var p = 1; p <= total; p++)
+            {
+                if (p == 1 || p == total || Math.Abs(p - Pagina) <= 1)
+                {
+                    if (anterior != 0 && p - anterior > 1)
+                        yield return 0;
+                    yield return p;
+                    anterior = p;
+                }
+            }
+        }
+    }
+
+    private Task IrAsync(int pagina) =>
+        PaginaChanged.InvokeAsync(Math.Clamp(pagina, 1, TotalPaginas));
+}

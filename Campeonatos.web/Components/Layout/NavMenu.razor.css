@@ -1,0 +1,111 @@
+.sidebar-conteudo {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    padding: 1.4rem 1rem;
+}
+
+.marca {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: #fff;
+    text-decoration: none;
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    font-size: 1.55rem;
+    letter-spacing: 0.02em;
+    padding: 0 0.5rem 1.4rem;
+}
+
+.marca img {
+    border-radius: 8px;
+}
+
+.sidebar-nav {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.sidebar-nav ::deep .item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.9rem;
+    padding: 0 0.85rem;
+    border-radius: 0.65rem;
+    color: #b8c6e6;
+    text-decoration: none;
+    font-weight: 600;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.sidebar-nav ::deep .item .bi {
+    font-size: 1.15rem;
+}
+
+.sidebar-nav ::deep .item:hover {
+    background: rgba(255, 255, 255, 0.07);
+    color: #fff;
+}
+
+.sidebar-nav ::deep .item.active {
+    background: var(--azul-quadra);
+    color: #fff;
+    box-shadow: inset 3px 0 0 var(--amarelo);
+}
+
+.sidebar-nav ::deep .item-destaque:not(.active) {
+    margin-top: 0.75rem;
+    border: 1px dashed rgba(255, 255, 255, 0.25);
+    color: #fff;
+}
+
+.sidebar-usuario {
+    display: flex;
+    gap: 0.7rem;
+    align-items: center;
+    padding: 1rem 0.5rem 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.avatar {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--amarelo);
+    color: var(--noite);
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    font-size: 1.2rem;
+}
+
+.usuario-info {
+    min-width: 0;
+}
+
+.nome {
+    color: #fff;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.botao-sair {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: #b8c6e6;
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.botao-sair:hover {
+    color: #fff;
+}

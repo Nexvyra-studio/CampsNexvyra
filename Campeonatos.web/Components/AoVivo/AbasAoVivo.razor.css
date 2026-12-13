@@ -1,0 +1,62 @@
+.topo-ao-vivo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.nome {
+    font-family: var(--fonte-titulo);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.ao-vivo-selo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #ffc83d;
+    white-space: nowrap;
+}
+
+.bolinha {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: #ff4d4f;
+    animation: piscar 1.4s infinite;
+}
+
+@keyframes piscar {
+    50% { opacity: 0.25; }
+}
+
+.abas {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4rem;
+    background: rgba(255, 255, 255, 0.08);
+    padding: 0.3rem;
+    border-radius: 0.85rem;
+    margin-bottom: 1rem;
+}
+
+.aba {
+    text-align: center;
+    padding: 0.55rem;
+    border-radius: 0.65rem;
+    color: rgba(255, 255, 255, 0.8);
+    text-decoration: none;
+    font-weight: 700;
+}
+
+.aba.ativa {
+    background: #ffc83d;
+    color: #0A1A3A;
+}

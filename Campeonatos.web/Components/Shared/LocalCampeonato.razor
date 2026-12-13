@@ -1,0 +1,133 @@
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject UsuarioAtual UsuarioAtual
+@inject MunicipioService Municipios
+
+@* Onde o campeonato acontece, com botão para alterar.
+   Usado na página do campeonato (interativa). Sem cidade, ele não aparece em "Campeonatos por perto". *@
+<section class="card mb-3 cartao-local painel-lateral">
+    <div>
+        @if (!editando)
+        {
+            <div class="d-flex align-items-center gap-3">
+                <span class="local-icone"><i class="bi bi-geo-alt-fill"></i></span>
+                <div class="flex-grow-1 min-w-0">
+                    @if (string.IsNullOrEmpty(Campeonato.Cidade))
+                    {
+                        <strong>Onde vai ser?</strong>
+                        <div class="small text-muted">Sem cidade, não aparece em <em>Por perto</em>.</div>
+                    }
+                    else
+                    {
+                        <strong>@Campeonato.Cidade - @Campeonato.Uf</strong>
+                        @if (!string.IsNullOrWhiteSpace(Campeonato.Local))
+                        {
+                            <div class="small text-muted text-break">@Campeonato.Local</div>
+                        }
+                    }
+                </div>
+                @if (string.IsNullOrEmpty(Campeonato.Cidade))
+                {
+                    <button type="button" class="btn btn-primary btn-sm" @onclick="Editar"><i class="bi bi-pencil"></i> Definir</button>
+                }
+                else
+                {
+                    <button type="button" class="btn-icone" title="Alterar local" @onclick="Editar"><i class="bi bi-pencil"></i></button>
+                }
+            </div>
+        }
+        else
+        {
+            <h2 class="secao-titulo"><i class="bi bi-geo-alt"></i> Onde vai ser</h2>
+
+            <SeletorCidade @bind-Uf="uf" @bind-Cidade="cidade" Id="editar-local" />
+
+            <div class="mb-3">
+                <label class="form-label" for="editar-local-texto">Local <span class="text-muted">(opcional)</span></label>
+                <input id="editar-local-texto" class="form-control" maxlength="150" placeholder="Ex.: Arena Beira-Mar, quadras 1 e 2" @bind="local" />
+            </div>
+
+            @if (erro is not null)
+            {
+                <div class="alert alert-danger aviso-acao"><i class="bi bi-exclamation-triangle"></i> @erro</div>
+            }
+
+            <div class="d-flex gap-2 flex-wrap">
+                <button type="button" class="btn btn-primary" disabled="@salvando" @onclick="SalvarAsync"><i class="bi bi-check2"></i> Salvar local</button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="() => editando = false">Cancelar</button>
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Campeonato Campeonato { get; set; } = null!;
+
+    private bool editando;
+    private bool salvando;
+    private string? uf;
+    private string? cidade;
+    private string? local;
+    private string? erro;
+
+    private void Editar()
+    {
+        uf = Campeonato.Uf;
+        cidade = Campeonato.Cidade;
+        local = Campeonato.Local;
+        erro = null;
+        editando = true;
+    }
+
+    private async Task SalvarAsync()
+    {
+        erro = null;
+
+        var municipio = Municipios.Encontrar(uf, cidade);
+        if (municipio is null)
+        {
+            erro = "Escolha o estado e a cidade.";
+            return;
+        }
+
+        var organizadorCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (organizadorCodigo is null)
+        {
+            erro = "Sua sessão expirou. Entre de novo.";
+            return;
+        }
+
+        salvando = true;
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+
+            // Só altera se o campeonato for do professor logado
+            var registro = await db.Campeonatos
+                .Where(OrganizacaoService.QuemOrganiza(organizadorCodigo))
+                .FirstOrDefaultAsync(c => c.Codigo == Campeonato.Codigo);
+            if (registro is null)
+            {
+                erro = "Campeonato não encontrado.";
+                return;
+            }
+
+            registro.Uf = municipio.Uf;
+            registro.Cidade = municipio.Nome;
+            registro.Local = TextoLocal.Limpar(local);
+            registro.Latitude = (decimal)municipio.Latitude;
+            registro.Longitude = (decimal)municipio.Longitude;
+            await db.SaveChangesAsync();
+
+            Campeonato.Uf = registro.Uf;
+            Campeonato.Cidade = registro.Cidade;
+            Campeonato.Local = registro.Local;
+            Campeonato.Latitude = registro.Latitude;
+            Campeonato.Longitude = registro.Longitude;
+            editando = false;
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+}

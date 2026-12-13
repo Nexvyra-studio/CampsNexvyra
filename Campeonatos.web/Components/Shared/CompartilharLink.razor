@@ -1,0 +1,26 @@
+@* Link + botões "WhatsApp" e "Copiar" *@
+@if (!string.IsNullOrEmpty(Titulo))
+{
+    <label class="form-label small text-muted mb-1" for="@Id">@Titulo</label>
+}
+<div class="link-compartilhar">
+    <input id="@Id" class="form-control" readonly value="@Link" />
+    <div class="d-flex gap-2 mt-2">
+        <a class="btn btn-success flex-fill" href="@LinkWhatsApp" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp</a>
+        <button type="button" class="btn btn-outline-secondary flex-fill"
+                onclick="var i=document.getElementById('@Id');i.select();i.setSelectionRange(0,9999);if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(i.value);}else{document.execCommand('copy');}this.innerHTML='<i class=&quot;bi bi-check2&quot;></i> Copiado';">
+            <i class="bi bi-copy"></i> Copiar
+        </button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Link { get; set; } = string.Empty;
+    [Parameter] public string? Titulo { get; set; }
+
+    // Texto da mensagem do WhatsApp (o link é colocado no final)
+    [Parameter] public string Mensagem { get; set; } = string.Empty;
+
+    private string LinkWhatsApp => $"https://wa.me/?text={Uri.EscapeDataString($"{Mensagem} {Link}".Trim())}";
+}

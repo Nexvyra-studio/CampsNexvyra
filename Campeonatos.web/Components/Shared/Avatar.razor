@@ -1,0 +1,42 @@
+@* Bolinha com as iniciais da pessoa, sempre na mesma cor para o mesmo nome *@
+<span class="avatar @(Pequeno ? "avatar-pequeno" : "") @(Iniciais.Length > 2 ? "avatar-longo" : "")" style="--avatar-cor: @Cor" title="@Nome" aria-hidden="true">@Iniciais</span>
+
+@code {
+    [Parameter, EditorRequired] public string Nome { get; set; } = string.Empty;
+    [Parameter] public bool Pequeno { get; set; }
+
+    private static readonly string[] Cores =
+    {
+        "#2F7BEA", "#0B3D91", "#1A9E6A", "#E0761B", "#8E44AD", "#D64545", "#0E8C9C", "#B8860B"
+    };
+
+    // "Maria Souza" -> "MS"; "teste 10" -> "T1"
+    private string Iniciais
+    {
+        get
+        {
+            var partes = Nome.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (partes.Length == 0)
+                return "?";
+            var primeira = char.ToUpperInvariant(partes[0][0]);
+            if (partes.Length == 1)
+                return primeira.ToString();
+            var ultima = partes[^1];
+            // "teste 10" -> "T10" (com número, as iniciais ficariam todas iguais)
+            if (ultima.All(char.IsDigit))
+                return $"{primeira}{(ultima.Length > 2 ? ultima[^2..] : ultima)}";
+            return $"{primeira}{char.ToUpperInvariant(ultima[0])}";
+        }
+    }
+
+    private string Cor
+    {
+        get
+        {
+            var soma = 0;
+            foreach (var c in Nome)
+                soma = (soma * 31 + c) & 0x7fffffff;
+            return Cores[soma % Cores.Length];
+        }
+    }
+}

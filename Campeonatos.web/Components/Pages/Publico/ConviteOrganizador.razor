@@ -1,0 +1,149 @@
+@page "/campeonato/{Slug}/organizar/{Convite}"
+@layout LayoutConta
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject OrganizacaoService Organizacao
+@inject UsuarioAtual UsuarioAtual
+
+@* Link de convite para ajudar a organizar, que o criador manda pelo WhatsApp.
+   Sem login: convida a entrar ou criar a conta (e volta para cá).
+   Logado: pede para organizar com um toque. Só ganha acesso depois que o criador aprovar
+   (link repassado para outras pessoas não dá acesso sozinho). Página estática. *@
+
+<PageTitle>Convite para organizar</PageTitle>
+
+@if (campeonato is null)
+{
+    <h1 class="h5 text-center">Convite não encontrado</h1>
+    <p class="text-center text-muted mb-0">Confira se o link está completo ou peça um novo a quem criou o campeonato.</p>
+}
+else
+{
+    <div class="text-center mb-4">
+        <div class="text-muted small mb-1"><i class="bi bi-people"></i> Convite para ajudar a organizar</div>
+        <h1 class="h2 mb-1">@campeonato.Nome</h1>
+        <p class="text-muted mb-0">
+            Criado por @criadorNome
+            @if (campeonato.DataCampeonato is not null)
+            {
+                <span> · @campeonato.DataCampeonato.Value.ToString("dd/MM/yyyy")</span>
+            }
+        </p>
+    </div>
+
+    @if (usuarioCodigo is null)
+    {
+        <p class="text-center mb-3">Entre na sua conta para continuar. Se ainda não tem, é grátis e leva um minuto.</p>
+        <div class="d-grid gap-2">
+            <a class="btn btn-primary btn-lg" href="@($"cadastrar?ReturnUrl={Retorno}")"><i class="bi bi-person-plus"></i> Criar conta</a>
+            <a class="btn btn-outline-primary btn-lg" href="@($"entrar?ReturnUrl={Retorno}")"><i class="bi bi-box-arrow-in-right"></i> Já tenho conta</a>
+        </div>
+    }
+    else if (situacao == SituacaoConviteOrganizador.JaOrganiza)
+    {
+        <div class="alert alert-success text-center">
+            <strong class="fs-5">Você organiza este campeonato!</strong><br />
+            Ele aparece em "Que organizo", junto com os seus.
+        </div>
+        <div class="d-grid">
+            <a class="btn btn-primary btn-lg" href="campeonatos/@campeonato.Codigo"><i class="bi bi-trophy"></i> Abrir o campeonato</a>
+        </div>
+    }
+    else if (pediu || situacao == SituacaoConviteOrganizador.Aguardando)
+    {
+        <div class="alert alert-info text-center">
+            <strong class="fs-5"><i class="bi bi-hourglass-split"></i> Pedido enviado</strong><br />
+            Assim que @criadorNome aprovar, o campeonato aparece em "Que organizo".
+        </div>
+        @if (!string.IsNullOrEmpty(criadorTelefone))
+        {
+            <div class="d-grid">
+                <a class="btn btn-success btn-lg" href="@AvisarCriador" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Avisar @PrimeiroNome(criadorNome) pelo WhatsApp</a>
+            </div>
+        }
+    }
+    else if (situacao == SituacaoConviteOrganizador.Removido)
+    {
+        <div class="alert alert-warning mb-0">@OrganizacaoService.MensagemRemovido</div>
+    }
+    else if (situacao == SituacaoConviteOrganizador.Invalido)
+    {
+        <div class="alert alert-warning mb-0">Este convite não vale mais. Peça um link novo a quem criou o campeonato.</div>
+    }
+    else if (situacao == SituacaoConviteOrganizador.Encerrado)
+    {
+        <div class="alert alert-warning mb-0">Este campeonato já foi encerrado.</div>
+    }
+    else
+    {
+        @if (erro is not null)
+        {
+            <div class="alert alert-danger aviso-acao"><i class="bi bi-exclamation-triangle"></i> @erro</div>
+        }
+        <p class="text-center mb-3">
+            Como organizador, você cuida das inscrições, duplas, chaves, quadras, juízes e resultados junto com @criadorNome.
+            Depois do pedido, @PrimeiroNome(criadorNome) precisa aprovar.
+        </p>
+        <div class="d-grid">
+            <button type="submit" form="form-convite" class="btn btn-primary btn-lg"><i class="bi bi-send"></i> Pedir para organizar</button>
+        </div>
+    }
+
+    @* Fica sempre na página: o Blazor precisa encontrá-lo quando o POST chega *@
+    <form method="post" @formname="pedir-para-organizar" @onsubmit="PedirAsync" id="form-convite">
+        <AntiforgeryToken />
+    </form>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+    [Parameter] public string Convite { get; set; } = string.Empty;
+
+    private Campeonato? campeonato;
+    private string criadorNome = string.Empty;
+    private string criadorTelefone = string.Empty;
+    private int? usuarioCodigo;
+    private SituacaoConviteOrganizador situacao;
+    private bool pediu;
+    private string? erro;
+
+    private string Retorno => Uri.EscapeDataString($"/campeonato/{Slug}/organizar/{Convite}");
+
+    // Mensagem pronta para avisar o criador que tem pedido esperando
+    private string AvisarCriador =>
+        TelefoneFormatador.LinkWhatsApp(criadorTelefone) + "?text=" +
+        Uri.EscapeDataString($"Oi! Pedi para ajudar a organizar o {campeonato!.Nome}. É só aprovar na página do campeonato.");
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var dados = await db.Campeonatos.AsNoTracking()
+            .Where(c => c.Slug == Slug)
+            .Select(c => new { Campeonato = c, c.Organizador.Nome, c.Organizador.Telefone })
+            .FirstOrDefaultAsync();
+
+        if (dados is null)
+            return;
+
+        campeonato = dados.Campeonato;
+        criadorNome = dados.Nome;
+        criadorTelefone = dados.Telefone;
+
+        usuarioCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (usuarioCodigo is not null)
+            situacao = await Organizacao.VerificarConviteAsync(campeonato, Convite, usuarioCodigo.Value);
+    }
+
+    private async Task PedirAsync()
+    {
+        if (campeonato is null || usuarioCodigo is null)
+            return;
+
+        erro = await Organizacao.PedirAsync(campeonato.Codigo, Convite, usuarioCodigo.Value);
+        pediu = erro is null;
+        if (pediu)
+            situacao = await Organizacao.VerificarConviteAsync(campeonato, Convite, usuarioCodigo.Value);
+    }
+
+    private static string PrimeiroNome(string nome) =>
+        string.IsNullOrWhiteSpace(nome) ? nome : nome.Trim().Split(' ')[0];
+}

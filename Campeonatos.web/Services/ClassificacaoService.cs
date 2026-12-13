@@ -1,0 +1,139 @@
+using Campeonatos.web.Data;
+using Campeonatos.web.Models;
+using Campeonatos.web.Models.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace Campeonatos.web.Services;
+
+// Números de uma dupla na chave
+public class LinhaClassificacao
+{
+    public int DuplaCodigo { get; set; }
+    public string Nome { get; set; } = string.Empty;
+    public int Jogos { get; set; }
+    public int Vitorias { get; set; }
+    public int Derrotas { get; set; }
+    public int SetsPro { get; set; }
+    public int SetsContra { get; set; }
+    public int PontosPro { get; set; }
+    public int PontosContra { get; set; }
+
+    public int SaldoSets => SetsPro - SetsContra;
+    public int SaldoPontos => PontosPro - PontosContra;
+}
+
+// Resultado de um jogo encerrado, do jeito que a classificação precisa
+public record ResultadoJogo(int DuplaA, int DuplaB, int Vencedor, int SetsA, int SetsB, int PontosA, int PontosB);
+
+public record ClassificacaoChave(int ChaveCodigo, string NomeChave, List<LinhaClassificacao> Linhas, int JogosFaltando);
+
+public class ClassificacaoService
+{
+    private readonly IDbContextFactory<CampeonatoContext> _dbFactory;
+
+    public ClassificacaoService(IDbContextFactory<CampeonatoContext> dbFactory)
+    {
+        _dbFactory = dbFactory;
+    }
+
+    public async Task<List<ClassificacaoChave>> ObterAsync(int campeonatoCodigo)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await CalcularAsync(db, campeonatoCodigo);
+    }
+
+    // ================= Regra pura (sem banco) =================
+
+    // Ordem: vitórias > saldo de sets > saldo de pontos > confronto direto > nome
+    public static List<LinhaClassificacao> Ordenar(Dictionary<int, string> duplas, List<ResultadoJogo> jogos)
+    {
+        var linhas = duplas.ToDictionary(d => d.Key, d => new LinhaClassificacao { DuplaCodigo = d.Key, Nome = d.Value });
+
+        foreach (var j in jogos)
+        {
+            if (!linhas.TryGetValue(j.DuplaA, out var a) || !linhas.TryGetValue(j.DuplaB, out var b))
+                continue;
+
+            a.Jogos++; b.Jogos++;
+            a.SetsPro += j.SetsA; a.SetsContra += j.SetsB;
+            b.SetsPro += j.SetsB; b.SetsContra += j.SetsA;
+            a.PontosPro += j.PontosA; a.PontosContra += j.PontosB;
+            b.PontosPro += j.PontosB; b.PontosContra += j.PontosA;
+
+            if (j.Vencedor == j.DuplaA) { a.Vitorias++; b.Derrotas++; }
+            else { b.Vitorias++; a.Derrotas++; }
+        }
+
+        // Agrupa quem empatou nos três primeiros critérios e desempata pelo confronto direto
+        var resultado = new List<LinhaClassificacao>();
+        var grupos = linhas.Values
+            .GroupBy(l => (l.Vitorias, l.SaldoSets, l.SaldoPontos))
+            .OrderByDescending(g => g.Key.Vitorias)
+            .ThenByDescending(g => g.Key.SaldoSets)
+            .ThenByDescending(g => g.Key.SaldoPontos);
+
+        foreach (var grupo in grupos)
+        {
+            var empatados = grupo.ToList();
+            if (empatados.Count == 1)
+            {
+                resultado.AddRange(empatados);
+                continue;
+            }
+
+            // Vitórias só nos jogos entre os empatados
+            var codigos = empatados.Select(l => l.DuplaCodigo).ToHashSet();
+            var vitoriasDiretas = empatados.ToDictionary(l => l.DuplaCodigo, _ => 0);
+            foreach (var j in jogos.Where(j => codigos.Contains(j.DuplaA) && codigos.Contains(j.DuplaB)))
+                vitoriasDiretas[j.Vencedor]++;
+
+            resultado.AddRange(empatados
+                .OrderByDescending(l => vitoriasDiretas[l.DuplaCodigo])
+                .ThenBy(l => l.Nome));
+        }
+
+        return resultado;
+    }
+
+    // ================= Banco =================
+
+    public static async Task<List<ClassificacaoChave>> CalcularAsync(CampeonatoContext db, int campeonatoCodigo)
+    {
+        var chaves = await db.Chaves.AsNoTracking()
+            .Where(c => c.CampeonatoCodigo == campeonatoCodigo)
+            .OrderBy(c => c.Nome)
+            .ToListAsync();
+
+        var duplas = await db.Duplas.AsNoTracking()
+            .Where(d => d.CampeonatoCodigo == campeonatoCodigo && d.ChaveCodigo != null)
+            .Select(d => new { d.Codigo, d.ChaveCodigo, Nome = d.Jogador1.Nome + " / " + d.Jogador2.Nome })
+            .ToListAsync();
+
+        var partidas = await db.Partidas.AsNoTracking()
+            .Include(p => p.Fase)
+            .Include(p => p.Sets)
+            .Where(p => p.ChaveCodigo != null && p.Fase.CampeonatoCodigo == campeonatoCodigo && p.Fase.Tipo == TipoFase.Grupos)
+            .ToListAsync();
+
+        var lista = new List<ClassificacaoChave>();
+        foreach (var chave in chaves)
+        {
+            var daChave = partidas.Where(p => p.ChaveCodigo == chave.Codigo).ToList();
+            var resultados = daChave
+                .Where(p => p.Status == StatusPartida.Encerrada && p.DuplaVencedoraCodigo != null)
+                .Select(p =>
+                {
+                    var (sa, sb) = PlacarRegras.SetsVencidos(p.Sets, p.Fase);
+                    return new ResultadoJogo(p.DuplaACodigo, p.DuplaBCodigo, p.DuplaVencedoraCodigo!.Value,
+                        sa, sb, p.Sets.Sum(s => s.PontosDuplaA), p.Sets.Sum(s => s.PontosDuplaB));
+                })
+                .ToList();
+
+            var nomes = duplas.Where(d => d.ChaveCodigo == chave.Codigo).ToDictionary(d => d.Codigo, d => d.Nome);
+            lista.Add(new ClassificacaoChave(chave.Codigo, chave.Nome, Ordenar(nomes, resultados),
+                daChave.Count(p => p.Status != StatusPartida.Encerrada)));
+        }
+
+        return lista;
+    }
+}

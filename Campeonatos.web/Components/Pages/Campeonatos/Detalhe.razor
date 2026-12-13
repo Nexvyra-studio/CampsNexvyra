@@ -1,0 +1,951 @@
+@page "/campeonatos/{Codigo:int}"
+@rendermode InteractiveServer
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject UsuarioAtual UsuarioAtual
+@inject InscricaoService Inscricoes
+@inject DuplaService Duplas
+@inject NavigationManager Navegacao
+@inject IJSRuntime JS
+@inject MataMataService MataMataServico
+@inject OrganizacaoService Organizacao
+
+<PageTitle>@(campeonato?.Nome ?? "Campeonato")</PageTitle>
+
+@if (carregando)
+{
+    <p>Carregando...</p>
+}
+else if (campeonato is null)
+{
+    <div class="alert alert-warning">Campeonato não encontrado.</div>
+    <a class="btn btn-outline-secondary" href="campeonatos">Voltar para meus campeonatos</a>
+}
+else
+{
+    @* ===================== CABEÇALHO ===================== *@
+    <header class="camp-hero">
+        <div class="camp-topo">
+            <a class="camp-voltar" href="campeonatos"><i class="bi bi-arrow-left"></i> Que organizo</a>
+            <a class="camp-editar" href="campeonatos/@campeonato.Codigo/editar" title="Editar o campeonato"><i class="bi bi-pencil"></i> Editar</a>
+        </div>
+        <div class="camp-hero-linha">
+            <h1 class="camp-nome">@campeonato.Nome</h1>
+            <span class="camp-status @StatusCampeonatoTexto.Cor(campeonato.Status)">@StatusCampeonatoTexto.Texto(campeonato.Status)</span>
+        </div>
+        <div class="camp-meta">
+            @if (campeonato.DataCampeonato is not null)
+            {
+                <span><i class="bi bi-calendar-event"></i> @campeonato.DataCampeonato.Value.ToString("dd/MM/yyyy")</span>
+            }
+            @if (!string.IsNullOrEmpty(campeonato.Cidade))
+            {
+                <span><i class="bi bi-geo-alt"></i> @campeonato.Cidade - @campeonato.Uf</span>
+            }
+            <span><i class="bi @(campeonato.Modalidade == Modalidade.Areia ? "bi-sun" : "bi-building")"></i> @(campeonato.Modalidade == Modalidade.Areia ? "Areia" : "Quadra")</span>
+            <span><i class="bi bi-diagram-3"></i> @campeonato.DuplasPorChave por chave</span>
+            <span><i class="bi bi-trophy"></i> @(campeonato.Divisoes > 1 ? PremiacaoRegras.SubDivisoes(campeonato.Divisoes) : PremiacaoRegras.Titulo(campeonato.LugaresPremiados))</span>
+        </div>
+    </header>
+
+    <div class="etapas-caixa"><EtapasCampeonato Status="campeonato.Status" /></div>
+
+    @* ===================== NÚMEROS ===================== *@
+    <div class="kpis">
+        <div class="kpi">
+            <span class="kpi-icone azul"><i class="bi bi-person-check-fill"></i></span>
+            <div><div class="kpi-valor numero">@jogadores.Count</div><div class="kpi-rotulo">Inscritos</div></div>
+        </div>
+        <div class="kpi">
+            <span class="kpi-icone verde"><i class="bi bi-people-fill"></i></span>
+            <div><div class="kpi-valor numero">@duplas.Count</div><div class="kpi-rotulo">Duplas</div></div>
+        </div>
+        <div class="kpi @(SemDupla.Any() && campeonato.Status != StatusCampeonato.Rascunho ? "alerta" : "")">
+            <span class="kpi-icone laranja"><i class="bi bi-person-dash-fill"></i></span>
+            <div><div class="kpi-valor numero">@SemDupla.Count</div><div class="kpi-rotulo">Sem dupla</div></div>
+        </div>
+        <div class="kpi">
+            <span class="kpi-icone roxo"><i class="bi bi-hourglass-split"></i></span>
+            <div><div class="kpi-valor numero">@(campeonato.DataLimiteInscricao?.ToString("dd/MM") ?? "—")</div><div class="kpi-rotulo">Prazo</div></div>
+        </div>
+    </div>
+
+    @if (mensagem is not null)
+    {
+        <div class="alert aviso-acao @(mensagemErro ? "alert-danger" : "alert-success")" role="status">
+            <i class="bi @(mensagemErro ? "bi-exclamation-triangle" : "bi-check2-circle")"></i> @mensagem
+        </div>
+    }
+
+    @* Só o criador vê: alguém abriu o link de convite e pediu para ajudar a organizar *@
+    @if (pedidosOrganizacao > 0)
+    {
+        <a class="alert alert-warning d-flex align-items-center gap-2 text-decoration-none" href="campeonatos/@campeonato.Codigo#organizadores">
+            <i class="bi bi-person-plus-fill fs-5"></i>
+            <span>
+                <strong>@pedidosOrganizacao @(pedidosOrganizacao == 1 ? "pessoa pediu" : "pessoas pediram") para ajudar a organizar.</strong>
+                Toque para aprovar ou recusar.
+            </span>
+        </a>
+    }
+
+    @* ===================== PRÓXIMO PASSO ===================== *@
+    @switch (campeonato.Status)
+    {
+        case StatusCampeonato.Rascunho:
+            <ProximoPasso Titulo="Abra as inscrições"
+                          Texto="Depois é só mandar o link no grupo.">
+                <button type="button" id="botao-abrir-inscricoes" class="btn btn-light btn-lg" @onclick="() => AlterarStatusAsync(StatusCampeonato.Inscricoes)">
+                    <i class="bi bi-unlock"></i> Abrir inscrições
+                </button>
+            </ProximoPasso>
+            break;
+
+        case StatusCampeonato.Inscricoes:
+            if (InscricaoService.InscricoesAbertasParaPublico(campeonato))
+            {
+                <ProximoPasso Titulo="Divulgue o link de inscrição"
+                              Texto="@($"{jogadores.Count} {(jogadores.Count == 1 ? "pessoa inscrita" : "pessoas inscritas")} até agora.")">
+                    <a id="botao-enviar-link" class="btn btn-light btn-lg" href="@WhatsApp(MensagemInscricao, LinkInscricao)" target="_blank" rel="noopener">
+                        <i class="bi bi-whatsapp"></i> Enviar link no WhatsApp
+                    </a>
+                    <button type="button" id="botao-encerrar" class="btn btn-outline-light btn-lg" @onclick="() => AlterarStatusAsync(StatusCampeonato.FormacaoDuplas)">
+                        <i class="bi bi-lock"></i> Encerrar inscrições
+                    </button>
+                </ProximoPasso>
+            }
+            else
+            {
+                <ProximoPasso Titulo="O prazo de inscrição terminou"
+                              Texto="@($"{jogadores.Count} {(jogadores.Count == 1 ? "pessoa se inscreveu" : "pessoas se inscreveram")}.")">
+                    <button type="button" id="botao-encerrar" class="btn btn-light btn-lg" @onclick="() => AlterarStatusAsync(StatusCampeonato.FormacaoDuplas)">
+                        <i class="bi bi-lock"></i> Encerrar inscrições
+                    </button>
+                </ProximoPasso>
+            }
+            break;
+
+        case StatusCampeonato.FormacaoDuplas:
+            if (SemDupla.Any())
+            {
+                <ProximoPasso Titulo="@($"{SemDupla.Count} {(SemDupla.Count == 1 ? "pessoa está" : "pessoas estão")} sem dupla")"
+                              Texto="Mande o link ou forme as duplas aqui.">
+                    <a id="botao-link-duplas" class="btn btn-light btn-lg" href="@WhatsApp(MensagemDuplas, LinkDuplas)" target="_blank" rel="noopener">
+                        <i class="bi bi-whatsapp"></i> Enviar link das duplas
+                    </a>
+                    <a class="btn btn-outline-light btn-lg" href="campeonatos/@campeonato.Codigo#duplas">
+                        <i class="bi bi-people"></i> Formar duplas aqui
+                    </a>
+                </ProximoPasso>
+            }
+            else if (duplas.Count >= 2)
+            {
+                <ProximoPasso Titulo="Todas as duplas estão formadas"
+                              Texto="@($"{duplas.Count} duplas prontas.")">
+                    <a id="botao-sortear-chaves" class="btn btn-light btn-lg" href="campeonatos/@campeonato.Codigo/chaves">
+                        <i class="bi bi-shuffle"></i> Sortear chaves e gerar jogos
+                    </a>
+                </ProximoPasso>
+            }
+            else
+            {
+                <ProximoPasso Titulo="Inscreva mais participantes"
+                              Texto="São necessárias pelo menos 2 duplas.">
+                    <button type="button" class="btn btn-light btn-lg" @onclick="() => AlterarStatusAsync(StatusCampeonato.Inscricoes)">
+                        <i class="bi bi-unlock"></i> Reabrir inscrições
+                    </button>
+                </ProximoPasso>
+            }
+            break;
+
+        case StatusCampeonato.EmAndamento:
+            <ProximoPasso Titulo="Os jogos estão acontecendo"
+                          Texto="Acompanhe as quadras e o placar.">
+                <a id="botao-quadras" class="btn btn-light btn-lg" href="campeonatos/@campeonato.Codigo/quadras">
+                    <i class="bi bi-grid-3x3-gap"></i> Quadras e juízes
+                </a>
+                <a class="btn btn-outline-light btn-lg" href="campeonatos/@campeonato.Codigo/chaves">
+                    <i class="bi bi-list-ol"></i> Chaves e classificação
+                </a>
+            </ProximoPasso>
+            break;
+
+        case StatusCampeonato.Encerrado:
+            <ProximoPasso Titulo="Campeonato encerrado">
+                <a class="btn btn-light btn-lg" href="campeonatos/@campeonato.Codigo/chaves">
+                    <i class="bi bi-trophy"></i> Ver resultado
+                </a>
+                <a class="btn btn-outline-light btn-lg" href="campeonatos/@campeonato.Codigo/tabela">
+                    <i class="bi bi-image"></i> Compartilhar tabela
+                </a>
+            </ProximoPasso>
+            break;
+    }
+
+    @if (podio.Any())
+    {
+        <section class="podio-destaque mb-4">
+            <div class="podio-destaque-topo">
+                <span class="podio-destaque-titulo"><i class="bi bi-trophy-fill"></i> @PremiacaoRegras.TituloResultado(podio)</span>
+                <a class="btn btn-warning btn-sm" target="_blank" href="campeonato/@campeonato.Slug/telao"><i class="bi bi-tv"></i> Abrir telão</a>
+            </div>
+            <Podio Lugares="podio" Escuro="true" />
+        </section>
+    }
+
+    @if (campeonato.Status == StatusCampeonato.EmAndamento)
+    {
+        <PerguntaQuadrasMataMata CampeonatoCodigo="campeonato.Codigo" />
+    }
+
+    <div class="camp-grade @(MostrarDuplas ? "" : "sem-duplas")">
+        @* ===================== DUPLAS ===================== *@
+        @if (MostrarDuplas)
+        {
+            var duplasFiltradas = DuplasFiltradas;
+            var paginaDuplasAtual = Math.Clamp(paginaDuplas, 1, TotalPaginas(duplasFiltradas.Count, duplasPorPagina));
+
+            <section class="card painel area-duplas" id="duplas">
+                <div class="painel-topo">
+                    <h2 class="secao-titulo mb-0" @ref="tituloDuplas"><i class="bi bi-people-fill"></i> Duplas <span class="contador">@duplas.Count</span></h2>
+                    <div class="d-flex gap-2 align-items-center">
+                        @if (duplas.Count > duplasPorPagina)
+                        {
+                            <div class="busca">
+                                <i class="bi bi-search"></i>
+                                <input type="search" class="form-control form-control-sm" placeholder="Buscar dupla" @bind="buscaDupla" @bind:event="oninput" @bind:after="VoltarPrimeiraPaginaDuplas" aria-label="Buscar dupla" />
+                            </div>
+                        }
+                        <button type="button" class="btn-icone" title="Atualizar" @onclick="CarregarJogadoresAsync"><i class="bi bi-arrow-clockwise"></i></button>
+                    </div>
+                </div>
+
+                @if (!duplas.Any())
+                {
+                    <div class="vazio-mini"><i class="bi bi-people"></i> Nenhuma dupla ainda</div>
+                }
+                else if (!duplasFiltradas.Any())
+                {
+                    <div class="vazio-mini"><i class="bi bi-search"></i> Nenhuma dupla encontrada</div>
+                }
+                else
+                {
+                    <div class="duplas-grade">
+                        @foreach (var d in duplasFiltradas.Skip((paginaDuplasAtual - 1) * duplasPorPagina).Take(duplasPorPagina))
+                        {
+                            var dupla = d;
+                            <div class="dupla-card @(desfazendoCodigo == dupla.Codigo ? "confirmando" : "")">
+                                <div class="dupla-avatares">
+                                    <Avatar Nome="@NomeDe(dupla.Jogador1Codigo)" Pequeno="true" />
+                                    <Avatar Nome="@NomeDe(dupla.Jogador2Codigo)" Pequeno="true" />
+                                </div>
+                                <div class="dupla-nomes">
+                                    <span>@NomeDe(dupla.Jogador1Codigo)</span>
+                                    <span>@NomeDe(dupla.Jogador2Codigo)</span>
+                                </div>
+                                @if (PodeAdicionar)
+                                {
+                                    @if (desfazendoCodigo == dupla.Codigo)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-danger" @onclick="() => DesfazerAsync(dupla.Codigo)">Desfazer</button>
+                                        <button type="button" class="btn-icone pequeno" title="Cancelar" @onclick="() => desfazendoCodigo = null"><i class="bi bi-x-lg"></i></button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn-icone pequeno perigo" title="Desfazer dupla" @onclick="() => desfazendoCodigo = dupla.Codigo"><i class="bi bi-scissors"></i></button>
+                                    }
+                                }
+                            </div>
+                        }
+                    </div>
+                    <Paginacao Pagina="paginaDuplasAtual" Total="duplasFiltradas.Count" TamanhoPagina="duplasPorPagina" PaginaChanged="IrParaPaginaDuplasAsync" />
+                }
+
+                @if (SemDupla.Any())
+                {
+                    <div class="sem-dupla-caixa">
+                        <div class="subtitulo"><i class="bi bi-person-dash-fill"></i> Sem dupla <span class="contador alerta">@SemDupla.Count</span></div>
+                        <div class="chips-pessoas">
+                            @foreach (var j in SemDupla.Take(ChipsSemDupla))
+                            {
+                                <span class="chip-pessoa"><Avatar Nome="@j.Nome" Pequeno="true" /> @j.Nome</span>
+                            }
+                            @if (SemDupla.Count > ChipsSemDupla)
+                            {
+                                <button type="button" class="chip-mais" @onclick="VerSemDuplaAsync">+@(SemDupla.Count - ChipsSemDupla) <i class="bi bi-arrow-right"></i></button>
+                            }
+                        </div>
+
+                        @if (PodeAdicionar && SemDupla.Count >= 2)
+                        {
+                            <div class="formar-manual">
+                                <select class="form-select form-select-sm" @bind="manualJogador1" aria-label="1ª pessoa">
+                                    <option value="">1ª pessoa</option>
+                                    @foreach (var j in SemDupla.Where(j => j.Codigo != manualJogador2))
+                                    {
+                                        <option value="@j.Codigo">@j.Nome</option>
+                                    }
+                                </select>
+                                <i class="bi bi-plus-lg text-muted"></i>
+                                <select class="form-select form-select-sm" @bind="manualJogador2" aria-label="2ª pessoa">
+                                    <option value="">2ª pessoa</option>
+                                    @foreach (var j in SemDupla.Where(j => j.Codigo != manualJogador1))
+                                    {
+                                        <option value="@j.Codigo">@j.Nome</option>
+                                    }
+                                </select>
+                                <button type="button" class="btn btn-primary btn-sm" @onclick="FormarManualAsync"><i class="bi bi-link-45deg"></i> Formar</button>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        }
+
+        @* ===================== PARTICIPANTES ===================== *@
+        @{
+            var filtrados = ParticipantesFiltrados;
+            var paginaAtual = Math.Clamp(paginaParticipantes, 1, TotalPaginas(filtrados.Count, porPagina));
+        }
+        <section class="card painel area-participantes" id="participantes">
+            <div class="painel-topo">
+                <h2 class="secao-titulo mb-0" @ref="tituloParticipantes"><i class="bi bi-person-lines-fill"></i> Participantes <span class="contador">@jogadores.Count</span></h2>
+                <div class="d-flex gap-2 align-items-center">
+                    @if (PodeAdicionar && !adicionando)
+                    {
+                        <button type="button" class="btn btn-primary btn-sm" @onclick="() => adicionando = true"><i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Adicionar</span></button>
+                    }
+                    <button type="button" class="btn-icone" title="Atualizar" @onclick="CarregarJogadoresAsync"><i class="bi bi-arrow-clockwise"></i></button>
+                </div>
+            </div>
+
+            @if (PodeAdicionar && adicionando)
+            {
+                <EditForm Model="novoParticipante" OnValidSubmit="AdicionarAsync" class="form-novo">
+                    <DataAnnotationsValidator />
+                    <div class="row g-2">
+                        <div class="col-12 col-md-6 col-xl-4">
+                            <label class="form-label small">Nome completo</label>
+                            <InputText class="form-control" @bind-Value="novoParticipante.Nome" />
+                            <ValidationMessage For="() => novoParticipante.Nome" />
+                        </div>
+                        <div class="col-4 col-md-2 col-xl-1">
+                            <label class="form-label small">Idade</label>
+                            <InputNumber class="form-control" inputmode="numeric" @bind-Value="novoParticipante.Idade" />
+                            <ValidationMessage For="() => novoParticipante.Idade" />
+                        </div>
+                        <div class="col-8 col-md-4 col-xl-2">
+                            <label class="form-label small">CPF</label>
+                            <InputText class="form-control" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" @bind-Value="novoParticipante.Cpf" />
+                            <ValidationMessage For="() => novoParticipante.Cpf" />
+                        </div>
+                        <div class="col-12 col-md-6 col-xl-2">
+                            <label class="form-label small">WhatsApp</label>
+                            <InputText class="form-control" type="tel" inputmode="tel" maxlength="15" placeholder="(11) 98765-4321" @bind-Value="novoParticipante.Telefone" />
+                            <ValidationMessage For="() => novoParticipante.Telefone" />
+                        </div>
+                        <div class="col-12 col-md-6 col-xl-3 d-flex gap-2 align-items-end">
+                            <button type="submit" class="btn btn-primary flex-fill" disabled="@salvando">@(salvando ? "Salvando..." : "Inscrever")</button>
+                            <button type="button" class="btn btn-outline-secondary" @onclick="CancelarAdicao">Cancelar</button>
+                        </div>
+                    </div>
+                </EditForm>
+            }
+
+            @if (!jogadores.Any())
+            {
+                <div class="vazio-mini"><i class="bi bi-person-plus"></i> Ninguém inscrito ainda</div>
+            }
+            else
+            {
+                <div class="filtros">
+                    <div class="busca busca-larga">
+                        <i class="bi bi-search"></i>
+                        <input type="search" class="form-control form-control-sm" placeholder="Nome, CPF ou telefone" @bind="busca" @bind:event="oninput" @bind:after="VoltarPrimeiraPagina" aria-label="Buscar participante" />
+                    </div>
+                    @if (MostrarDuplas)
+                    {
+                        <div class="segmentos" role="group" aria-label="Filtrar participantes">
+                            <button type="button" class="segmento @(filtro == FiltroDupla.Todos ? "ativo" : "")" @onclick="() => Filtrar(FiltroDupla.Todos)">Todos <span>@jogadores.Count</span></button>
+                            <button type="button" class="segmento @(filtro == FiltroDupla.SemDupla ? "ativo" : "")" @onclick="() => Filtrar(FiltroDupla.SemDupla)">Sem dupla <span>@SemDupla.Count</span></button>
+                            <button type="button" class="segmento @(filtro == FiltroDupla.ComDupla ? "ativo" : "")" @onclick="() => Filtrar(FiltroDupla.ComDupla)">Com dupla <span>@(jogadores.Count - SemDupla.Count)</span></button>
+                        </div>
+                    }
+                    <div class="filtros-fim">
+                        <button type="button" class="btn-icone" title="@(recentesPrimeiro ? "Mais recentes primeiro" : "Ordem alfabética")" @onclick="AlternarOrdem">
+                            <i class="bi @(recentesPrimeiro ? "bi-clock-history" : "bi-sort-alpha-down")"></i>
+                        </button>
+                        <select class="form-select form-select-sm por-pagina" @bind="porPagina" @bind:after="VoltarPrimeiraPagina" aria-label="Quantos por página" title="Quantos por página">
+                            <option value="10">10</option>
+                            <option value="20">20</option>
+                            <option value="40">40</option>
+                            <option value="80">80</option>
+                        </select>
+                    </div>
+                </div>
+
+                @if (!filtrados.Any())
+                {
+                    <div class="vazio-mini"><i class="bi bi-search"></i> Ninguém encontrado</div>
+                }
+                else
+                {
+                    <div class="pessoas">
+                        @foreach (var jogador in filtrados.Skip((paginaAtual - 1) * porPagina).Take(porPagina))
+                        {
+                            var j = jogador;
+                            var parceiro = ParceiroDe(j.Codigo);
+                            <div class="pessoa @(removendoCodigo == j.Codigo ? "confirmando" : "")" title="CPF @CpfMascarado(j.Cpf) · @TelefoneFormatador.Formatar(j.Telefone)">
+                                <Avatar Nome="@j.Nome" />
+                                <div class="pessoa-info">
+                                    <div class="pessoa-nome">
+                                        <span>@j.Nome</span>
+                                        @if (j.UsuarioCodigo is not null)
+                                        {
+                                            <i class="bi bi-patch-check-fill conta" title="Inscrito com conta"></i>
+                                        }
+                                    </div>
+                                    <div class="pessoa-meta">
+                                        @if (parceiro is not null)
+                                        {
+                                            <span class="tag-dupla"><i class="bi bi-people-fill"></i> @parceiro</span>
+                                        }
+                                        else if (MostrarDuplas)
+                                        {
+                                            <span class="tag-sem-dupla">sem dupla</span>
+                                        }
+                                        <span>@j.Idade anos</span>
+                                    </div>
+                                </div>
+                                <div class="pessoa-acoes">
+                                    @if (removendoCodigo == j.Codigo)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-danger" @onclick="() => RemoverAsync(j.Codigo)">Remover</button>
+                                        <button type="button" class="btn-icone pequeno" title="Cancelar" @onclick="() => removendoCodigo = null"><i class="bi bi-x-lg"></i></button>
+                                    }
+                                    else
+                                    {
+                                        <a class="btn-icone pequeno whatsapp" href="@TelefoneFormatador.LinkWhatsApp(j.Telefone)" target="_blank" rel="noopener" title="WhatsApp @TelefoneFormatador.Formatar(j.Telefone)"><i class="bi bi-whatsapp"></i></a>
+                                        @if (PodeAdicionar)
+                                        {
+                                            <button type="button" class="btn-icone pequeno perigo" title="Remover" @onclick="() => removendoCodigo = j.Codigo"><i class="bi bi-trash3"></i></button>
+                                        }
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <Paginacao Pagina="paginaAtual" Total="filtrados.Count" TamanhoPagina="porPagina" PaginaChanged="IrParaPaginaParticipantesAsync" />
+                }
+            }
+        </section>
+
+        <aside class="camp-lateral">
+            @* ===================== INSCRIÇÕES ===================== *@
+            <section class="card painel">
+                <h2 class="secao-titulo"><i class="bi bi-link-45deg"></i> Inscrições</h2>
+
+                <div class="prazo-linha">
+                    <span><i class="bi bi-hourglass-split"></i> Prazo</span>
+                    <strong>@(campeonato.DataLimiteInscricao?.ToString("dd/MM/yyyy") ?? "Sem data")</strong>
+                    <button type="button" class="btn-icone" title="Alterar prazo" @onclick="() => editandoPrazo = !editandoPrazo"><i class="bi bi-pencil"></i></button>
+                </div>
+
+                @if (editandoPrazo)
+                {
+                    <div class="d-flex gap-2 mb-3">
+                        <input type="date" class="form-control" @bind="novoPrazo" />
+                        <button type="button" class="btn btn-primary" @onclick="SalvarPrazoAsync"><i class="bi bi-check2"></i></button>
+                    </div>
+                }
+
+                @switch (campeonato.Status)
+                {
+                    case StatusCampeonato.Rascunho:
+                        <div class="vazio-mini"><i class="bi bi-lock"></i> Abra as inscrições para gerar o link</div>
+                        break;
+
+                    case StatusCampeonato.Inscricoes:
+                        @if (!InscricaoService.InscricoesAbertasParaPublico(campeonato))
+                        {
+                            <div class="alert alert-warning py-2 small"><i class="bi bi-clock-history"></i> Prazo encerrado: o link não aceita mais inscrições.</div>
+                        }
+                        <CompartilharLink Id="link-inscricao" Link="@LinkInscricao" Mensagem="@MensagemInscricao" />
+                        break;
+
+                    case StatusCampeonato.FormacaoDuplas:
+                        <CompartilharLink Id="link-duplas" Titulo="Link para escolher a dupla" Link="@LinkDuplas" Mensagem="@MensagemDuplas" />
+                        <button type="button" class="btn btn-outline-secondary w-100 mt-2" @onclick="() => AlterarStatusAsync(StatusCampeonato.Inscricoes)"><i class="bi bi-unlock"></i> Reabrir inscrições</button>
+                        break;
+
+                    default:
+                        <div class="d-grid gap-2">
+                            <a class="btn btn-outline-primary" href="campeonatos/@campeonato.Codigo/quadras"><i class="bi bi-grid-3x3-gap"></i> Quadras e juízes</a>
+                            <a class="btn btn-outline-primary" href="campeonatos/@campeonato.Codigo/chaves"><i class="bi bi-list-ol"></i> Chaves e classificação</a>
+                            <a class="btn btn-outline-primary" href="campeonatos/@campeonato.Codigo/tabela"><i class="bi bi-image"></i> Compartilhar tabela</a>
+                        </div>
+                        break;
+                }
+            </section>
+
+            <LocalCampeonato Campeonato="campeonato" />
+
+            <OrganizadoresCampeonato Campeonato="campeonato" PedidosMudaram="CarregarPedidosAsync" />
+
+            @if (campeonato.Status != StatusCampeonato.Encerrado)
+            {
+                <JuizesCampeonato Campeonato="campeonato" />
+            }
+        </aside>
+    </div>
+}
+
+@code {
+    [Parameter] public int Codigo { get; set; }
+
+    // Volta da tela de edição: ?salvo=true mostra o aviso
+    [SupplyParameterFromQuery(Name = "salvo")] public bool Salvo { get; set; }
+
+    private Campeonato? campeonato;
+    private int? codigoCarregado;     // campeonato já carregado nesta tela
+    private bool tirarSalvoDaUrl;     // o aviso "Alterações salvas" já apareceu
+    private int pedidosOrganizacao;
+    private List<LugarPodio> podio = new();
+    private List<Jogador> jogadores = new();
+    private bool carregando = true;
+
+    private string? mensagem;
+    private bool mensagemErro;
+
+    private bool editandoPrazo;
+    private DateOnly? novoPrazo;
+
+    private bool adicionando;
+    private bool salvando;
+    private InscricaoFormulario novoParticipante = new();
+    private int? removendoCodigo;
+
+    private List<Dupla> duplas = new();
+    private int? manualJogador1;
+    private int? manualJogador2;
+    private int? desfazendoCodigo;
+
+    private HashSet<int> CodigosEmDupla =>
+        duplas.SelectMany(d => new[] { d.Jogador1Codigo, d.Jogador2Codigo }).ToHashSet();
+
+    private List<Jogador> SemDupla => jogadores.Where(j => !CodigosEmDupla.Contains(j.Codigo)).ToList();
+
+    private string NomeDe(int codigo) => jogadores.FirstOrDefault(j => j.Codigo == codigo)?.Nome ?? "?";
+
+    // ---------- Lista de participantes: busca, filtro, ordem e páginas ----------
+    private enum FiltroDupla { Todos, SemDupla, ComDupla }
+
+    private const int ChipsSemDupla = 10;
+
+    private string busca = string.Empty;
+    private string buscaDupla = string.Empty;
+    private FiltroDupla filtro = FiltroDupla.Todos;
+    private bool recentesPrimeiro;
+    private int porPagina = 20;
+    private int duplasPorPagina = 12;
+
+    // No celular cabem menos itens na tela: páginas menores para rolar menos
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // O aviso "Alterações salvas" já está na tela: tira o ?salvo=true do endereço
+        // para ele não aparecer de novo ao recarregar a página
+        if (tirarSalvoDaUrl)
+        {
+            tirarSalvoDaUrl = false;
+            Navegacao.NavigateTo($"campeonatos/{Codigo}", new NavigationOptions { ReplaceHistoryEntry = true });
+        }
+
+        if (!firstRender)
+            return;
+        try
+        {
+            if (await JS.InvokeAsync<bool>("campeonatos.ehCelular"))
+            {
+                porPagina = 10;
+                duplasPorPagina = 6;
+                StateHasChanged();
+            }
+        }
+        catch (JSException)
+        {
+            // Sem o script (cache antigo): fica com o tamanho do computador
+        }
+    }
+    private int paginaParticipantes = 1;
+    private int paginaDuplas = 1;
+    private ElementReference tituloParticipantes;
+    private ElementReference tituloDuplas;
+
+    private static int TotalPaginas(int total, int tamanho) => Math.Max(1, (int)Math.Ceiling(total / (double)tamanho));
+
+    // "teste 2" vem antes de "teste 10" (números comparados como números)
+    private static string ChaveOrdem(string nome) =>
+        System.Text.RegularExpressions.Regex.Replace(SlugGerador.Gerar(nome), @"\d+", m => m.Value.PadLeft(6, '0'));
+
+    // Nome (sem acento/maiúscula) ou, se digitar números, CPF ou telefone
+    private bool Combina(Jogador j, string termo)
+    {
+        var digitos = CpfValidador.SomenteNumeros(termo);
+        if (digitos.Length >= 3 && !termo.Any(char.IsLetter))
+            return CpfValidador.SomenteNumeros(j.Cpf).Contains(digitos) || CpfValidador.SomenteNumeros(j.Telefone).Contains(digitos);
+        return SlugGerador.Gerar(j.Nome).Contains(SlugGerador.Gerar(termo));
+    }
+
+    private List<Jogador> ParticipantesFiltrados
+    {
+        get
+        {
+            var emDupla = CodigosEmDupla;
+            IEnumerable<Jogador> lista = filtro switch
+            {
+                FiltroDupla.SemDupla => jogadores.Where(j => !emDupla.Contains(j.Codigo)),
+                FiltroDupla.ComDupla => jogadores.Where(j => emDupla.Contains(j.Codigo)),
+                _ => jogadores
+            };
+            if (!string.IsNullOrWhiteSpace(busca))
+                lista = lista.Where(j => Combina(j, busca.Trim()));
+            return (recentesPrimeiro ? lista.OrderByDescending(j => j.Codigo) : lista.OrderBy(j => ChaveOrdem(j.Nome))).ToList();
+        }
+    }
+
+    private List<Dupla> DuplasFiltradas
+    {
+        get
+        {
+            IEnumerable<Dupla> lista = duplas;
+            if (!string.IsNullOrWhiteSpace(buscaDupla))
+            {
+                var termo = SlugGerador.Gerar(buscaDupla);
+                lista = lista.Where(d => SlugGerador.Gerar(NomeDe(d.Jogador1Codigo)).Contains(termo)
+                                      || SlugGerador.Gerar(NomeDe(d.Jogador2Codigo)).Contains(termo));
+            }
+            return lista.OrderBy(d => ChaveOrdem(NomeDe(d.Jogador1Codigo))).ToList();
+        }
+    }
+
+    private void VoltarPrimeiraPagina() => paginaParticipantes = 1;
+
+    private void VoltarPrimeiraPaginaDuplas() => paginaDuplas = 1;
+
+    private void Filtrar(FiltroDupla novo)
+    {
+        filtro = novo;
+        paginaParticipantes = 1;
+    }
+
+    private void AlternarOrdem()
+    {
+        recentesPrimeiro = !recentesPrimeiro;
+        paginaParticipantes = 1;
+    }
+
+    // Ao trocar de página, volta para o título da lista (sem ficar rolando)
+    private async Task IrParaPaginaParticipantesAsync(int pagina)
+    {
+        paginaParticipantes = pagina;
+        await RolarAteAsync(tituloParticipantes);
+    }
+
+    private async Task IrParaPaginaDuplasAsync(int pagina)
+    {
+        paginaDuplas = pagina;
+        await RolarAteAsync(tituloDuplas);
+    }
+
+    // "+N" nas pessoas sem dupla: mostra só elas na lista de participantes
+    private async Task VerSemDuplaAsync()
+    {
+        busca = string.Empty;
+        Filtrar(FiltroDupla.SemDupla);
+        await RolarAteAsync(tituloParticipantes);
+    }
+
+    private async Task RolarAteAsync(ElementReference elemento)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("campeonatos.rolarAte", elemento);
+        }
+        catch (JSException)
+        {
+            // Sem o script (cache antigo): só não rola
+        }
+    }
+
+    private string? ParceiroDe(int jogadorCodigo)
+    {
+        var dupla = duplas.FirstOrDefault(d => d.Jogador1Codigo == jogadorCodigo || d.Jogador2Codigo == jogadorCodigo);
+        if (dupla is null)
+            return null;
+        return NomeDe(dupla.Jogador1Codigo == jogadorCodigo ? dupla.Jogador2Codigo : dupla.Jogador1Codigo);
+    }
+
+    // Mostra só o meio do CPF na tela (o resto fica escondido): ***.527.376-**
+    private static string CpfMascarado(string cpf)
+    {
+        var formatado = CpfValidador.Formatar(cpf);
+        return formatado.Length == 14 ? $"***.{formatado[4..11]}-**" : "***";
+    }
+
+    // Mostra o card de duplas desde que as inscrições abrem (os atletas já podem formar dupla)
+    private bool MostrarDuplas =>
+        campeonato!.Status != StatusCampeonato.Rascunho || duplas.Any();
+
+    private static string WhatsApp(string mensagem, string link) =>
+        $"https://wa.me/?text={Uri.EscapeDataString($"{mensagem} {link}")}";
+
+    private string LinkInscricao => $"{Navegacao.BaseUri}campeonato/{campeonato!.Slug}/inscricao";
+    private string LinkDuplas => $"{Navegacao.BaseUri}campeonato/{campeonato!.Slug}/duplas";
+
+    private string MensagemInscricao =>
+        $"Inscrições abertas para o {campeonato!.Nome}! Faça sua inscrição e já escolha sua dupla" +
+        (campeonato.DataLimiteInscricao is { } d ? $" (até {d:dd/MM}):" : ":");
+
+    private string MensagemDuplas =>
+        $"Hora de escolher sua dupla para o {campeonato!.Nome}! Entre com seu CPF e os 4 últimos dígitos do telefone e escolha seu parceiro:";
+
+    // O professor pode inscrever e remover até o campeonato começar
+    private bool PodeAdicionar =>
+        campeonato!.Status is StatusCampeonato.Rascunho or StatusCampeonato.Inscricoes or StatusCampeonato.FormacaoDuplas;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Só carrega de novo quando muda de campeonato (tirar o ?salvo=true do endereço não precisa)
+        if (codigoCarregado != Codigo)
+        {
+            await CarregarAsync();
+            codigoCarregado = Codigo;
+        }
+
+        if (campeonato is not null && Salvo)
+        {
+            Avisar("Alterações salvas.");
+            tirarSalvoDaUrl = true;
+        }
+    }
+
+    private async Task CarregarAsync()
+    {
+        carregando = true;
+        var organizadorCodigo = await UsuarioAtual.ObterCodigoAsync();
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        // Só encontra se o campeonato for do professor logado
+        campeonato = await db.Campeonatos
+            .AsNoTracking()
+            .Where(OrganizacaoService.QuemOrganiza(organizadorCodigo))
+            .FirstOrDefaultAsync(c => c.Codigo == Codigo);
+
+        if (campeonato is not null)
+        {
+            novoPrazo = campeonato.DataLimiteInscricao;
+            await CarregarJogadoresAsync();
+
+            // Campeonato encerrado: mostra o pódio
+            podio = await MataMataServico.ObterPodioAsync(campeonato.Codigo);
+
+            await CarregarPedidosAsync();
+        }
+
+        carregando = false;
+    }
+
+    // Pedidos para ajudar a organizar esperando aprovação (só conta para o criador)
+    private async Task CarregarPedidosAsync()
+    {
+        pedidosOrganizacao = campeonato is null ? 0 : await Organizacao.ContarPedidosAsync(campeonato.Codigo);
+    }
+
+    // Antes de gravar: confere de novo no banco se ainda organiza este campeonato
+    // (quem foi tirado da organização com a página aberta não consegue mais mexer)
+    private async Task<bool> PodeMexerAsync()
+    {
+        if (await Organizacao.AindaOrganizaAsync(Codigo))
+            return true;
+
+        Navegacao.NavigateTo("campeonatos?semacesso=true");
+        return false;
+    }
+
+    private async Task CarregarJogadoresAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        jogadores = await db.Jogadores
+            .Where(j => j.CampeonatoCodigo == Codigo)
+            .OrderBy(j => j.Nome)
+            .AsNoTracking()
+            .ToListAsync();
+
+        duplas = await db.Duplas
+            .Where(d => d.CampeonatoCodigo == Codigo)
+            .AsNoTracking()
+            .ToListAsync();
+    }
+
+    // Muda a etapa só se o campeonato ainda estiver na etapa que esta tela mostra.
+    // Com mais de um organizador, outro pode ter mudado (ex.: sorteado as chaves) com esta página aberta.
+    private async Task AlterarStatusAsync(StatusCampeonato novoStatus)
+    {
+        if (!await PodeMexerAsync())
+            return;
+
+        var atual = campeonato!.Status;
+        var permitida = (atual, novoStatus) is
+            (StatusCampeonato.Rascunho, StatusCampeonato.Inscricoes) or
+            (StatusCampeonato.Inscricoes, StatusCampeonato.FormacaoDuplas) or
+            (StatusCampeonato.FormacaoDuplas, StatusCampeonato.Inscricoes);
+        if (!permitida)
+            return;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var alterados = await db.Campeonatos
+            .Where(c => c.Codigo == Codigo && c.Status == atual)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, novoStatus));
+
+        if (alterados == 0)
+        {
+            await CarregarAsync();
+            Avisar("O campeonato mudou enquanto esta página estava aberta (outro organizador mexeu). A página foi atualizada: confira a etapa e tente de novo.", erro: true);
+            return;
+        }
+
+        campeonato.Status = novoStatus;
+        Avisar(novoStatus switch
+        {
+            StatusCampeonato.Inscricoes => "Inscrições abertas! Agora é só mandar o link.",
+            StatusCampeonato.FormacaoDuplas => "Inscrições encerradas.",
+            _ => "Status atualizado."
+        });
+    }
+
+    private async Task SalvarPrazoAsync()
+    {
+        if (!await PodeMexerAsync())
+            return;
+
+        if (novoPrazo is null)
+        {
+            Avisar("Escolha uma data.", erro: true);
+            return;
+        }
+
+        if (campeonato!.DataCampeonato is { } dia && novoPrazo > dia)
+        {
+            Avisar("O prazo precisa terminar antes ou no dia do campeonato.", erro: true);
+            return;
+        }
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var registro = await db.Campeonatos.FirstAsync(c => c.Codigo == campeonato.Codigo);
+        registro.DataLimiteInscricao = novoPrazo;
+        await db.SaveChangesAsync();
+
+        campeonato.DataLimiteInscricao = novoPrazo;
+        editandoPrazo = false;
+        Avisar("Prazo atualizado.");
+    }
+
+    private async Task AdicionarAsync()
+    {
+        if (!await PodeMexerAsync())
+            return;
+
+        salvando = true;
+        var resultado = await Inscricoes.InscreverAsync(campeonato!.Codigo, novoParticipante, peloProfessor: true);
+        salvando = false;
+
+        if (resultado is not null)
+        {
+            Avisar(resultado, erro: true);
+            return;
+        }
+
+        Avisar($"{novoParticipante.Nome.Trim()} foi inscrito.");
+        novoParticipante = new();
+        adicionando = false;
+        await CarregarJogadoresAsync();
+    }
+
+    private void CancelarAdicao()
+    {
+        novoParticipante = new();
+        adicionando = false;
+    }
+
+    private async Task RemoverAsync(int jogadorCodigo)
+    {
+        removendoCodigo = null;
+        if (!await PodeMexerAsync())
+            return;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        var jogador = await db.Jogadores
+            .FirstOrDefaultAsync(j => j.Codigo == jogadorCodigo && j.CampeonatoCodigo == campeonato!.Codigo);
+        if (jogador is null)
+            return;
+
+        if (await db.Duplas.AnyAsync(d => d.Jogador1Codigo == jogadorCodigo || d.Jogador2Codigo == jogadorCodigo))
+        {
+            Avisar($"{jogador.Nome} já está em uma dupla. Desfaça a dupla antes de remover.", erro: true);
+            return;
+        }
+
+        db.Jogadores.Remove(jogador);
+        await db.SaveChangesAsync();
+
+        Avisar($"{jogador.Nome} foi removido.");
+        await CarregarJogadoresAsync();
+    }
+
+    private async Task FormarManualAsync()
+    {
+        if (!await PodeMexerAsync())
+            return;
+
+        if (manualJogador1 is null || manualJogador2 is null)
+        {
+            Avisar("Escolha as duas pessoas.", erro: true);
+            return;
+        }
+
+        var resultado = await Duplas.FormarManualAsync(campeonato!.Codigo, manualJogador1.Value, manualJogador2.Value);
+        if (resultado is not null)
+        {
+            Avisar(resultado, erro: true);
+            return;
+        }
+
+        Avisar($"Dupla formada: {NomeDe(manualJogador1.Value)} e {NomeDe(manualJogador2.Value)}.");
+        manualJogador1 = manualJogador2 = null;
+        await CarregarJogadoresAsync();
+    }
+
+    private async Task DesfazerAsync(int duplaCodigo)
+    {
+        desfazendoCodigo = null;
+        if (!await PodeMexerAsync())
+            return;
+
+        var resultado = await Duplas.DesfazerAsync(campeonato!.Codigo, duplaCodigo);
+        if (resultado is not null)
+        {
+            Avisar(resultado, erro: true);
+            return;
+        }
+
+        Avisar("Dupla desfeita. As duas pessoas voltaram para a lista de sem dupla.");
+        await CarregarJogadoresAsync();
+    }
+
+    private void Avisar(string texto, bool erro = false)
+    {
+        mensagem = texto;
+        mensagemErro = erro;
+    }
+}

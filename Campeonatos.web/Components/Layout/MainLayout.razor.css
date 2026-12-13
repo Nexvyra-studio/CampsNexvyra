@@ -1,0 +1,128 @@
+/* ===== Celular e tablet (até 991px) ===== */
+.page {
+    min-height: 100vh;
+}
+
+.sidebar {
+    display: none;
+}
+
+.topo-mobile {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: calc(3.5rem + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 1rem 0;
+    background: var(--azul-quadra);
+}
+
+.marca {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #fff;
+    text-decoration: none;
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    font-size: 1.35rem;
+    letter-spacing: 0.02em;
+}
+
+.marca img {
+    border-radius: 7px;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
+}
+
+.botao-ajuda {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    color: #fff;
+    font-size: 1.3rem;
+    text-decoration: none;
+}
+
+.botao-sair {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: #fff;
+    border-radius: 0.6rem;
+    padding: 0.35rem 0.8rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.content {
+    padding: 1.25rem 1rem;
+    /* Espaço para o conteúdo não ficar escondido atrás do menu inferior */
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    max-width: 1200px;
+}
+
+/* ===== Computador (a partir de 992px) ===== */
+@media (min-width: 992px) {
+    .page {
+        display: flex;
+    }
+
+    .sidebar {
+        display: block;
+        width: 260px;
+        height: 100vh;
+        position: sticky;
+        top: 0;
+        flex-shrink: 0;
+        overflow-y: auto;
+        background: var(--noite);
+    }
+
+    .area-principal {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .topo-mobile {
+        display: none;
+    }
+
+    .content {
+        padding: 2rem 2.5rem 3rem;
+    }
+}
+
+/* ===== Aviso de erro do Blazor ===== */
+#blazor-error-ui {
+    color-scheme: light only;
+    background: #fff7e0;
+    color: #7a5600;
+    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    box-sizing: border-box;
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+@media (min-width: 992px) {
+    #blazor-error-ui {
+        bottom: 0;
+    }
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: 0.75rem;
+    top: 0.5rem;
+}

@@ -1,0 +1,88 @@
+.paginacao {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 0.9rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--linha);
+}
+
+.paginacao-info {
+    color: var(--texto-suave);
+    font-size: 0.9rem;
+}
+
+.paginacao-info strong {
+    color: var(--noite);
+}
+
+.paginacao-botoes {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.paginacao-botao {
+    min-width: 2.2rem;
+    height: 2.2rem;
+    padding: 0 0.5rem;
+    border-radius: 0.7rem;
+    border: 1px solid var(--linha);
+    background: #fff;
+    color: var(--texto);
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    font-size: 1rem;
+    display: inline-grid;
+    place-items: center;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.paginacao-botao:hover:not(:disabled) {
+    background: var(--azul-claro);
+    border-color: #c6d6f3;
+    color: var(--azul-quadra);
+}
+
+.paginacao-botao:disabled {
+    opacity: 0.4;
+}
+
+.paginacao-botao.ativa {
+    background: var(--azul-quadra);
+    border-color: var(--azul-quadra);
+    color: #fff;
+    box-shadow: 0 4px 10px rgba(11, 61, 145, 0.25);
+}
+
+.paginacao-reticencias {
+    color: var(--texto-suave);
+    padding: 0 0.15rem;
+}
+
+.paginacao-celular {
+    display: none;
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    color: var(--noite);
+    padding: 0 0.4rem;
+}
+
+/* No celular: só ‹ 2 / 10 › com botões grandes para o dedo */
+@media (max-width: 575.98px) {
+    .paginacao-botao.numero,
+    .paginacao-reticencias {
+        display: none;
+    }
+
+    .paginacao-celular {
+        display: inline;
+    }
+
+    .paginacao-botao {
+        min-width: 2.75rem;
+        height: 2.75rem;
+    }
+}

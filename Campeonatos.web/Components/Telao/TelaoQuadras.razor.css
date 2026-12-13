@@ -1,0 +1,134 @@
+.tela {
+    height: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 3vh 2.5vw 2vh;
+    gap: 2vh;
+}
+
+.topo {
+    font-family: var(--fonte-titulo);
+    font-size: min(3.4vw, 6vh);
+    font-weight: 800;
+    text-shadow: 0 0.4vh 2vh rgba(0, 0, 0, 0.4);
+}
+
+.grade {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(var(--colunas), 1fr);
+    gap: 1.5vw;
+    align-content: center;
+}
+
+.quadra {
+    background: linear-gradient(170deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.03));
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 0.5vh 0 #ffc83d, 0 1vh 4vh rgba(0, 0, 0, 0.3);
+    border-radius: 1.5vw;
+    padding: 2vh 1.5vw;
+    display: flex;
+    flex-direction: column;
+    gap: 1vh;
+}
+
+.nome-quadra {
+    align-self: flex-start;
+    background: #ffc83d;
+    color: #0A1A3A;
+    font-weight: 800;
+    padding: 0.3vh 1.2vw;
+    border-radius: 999px;
+    font-size: 1.6vw;
+}
+
+.info {
+    color: #aab3d6;
+    font-size: 1.2vw;
+}
+
+.linha {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 1vw;
+    padding: 1vh 1vw;
+    border-radius: 1vw;
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.lado-a {
+    border-left: 0.6vw solid #3d8bfd;
+}
+
+.lado-b {
+    border-left: 0.6vw solid #ff4d5e;
+}
+
+.dupla {
+    font-size: 1.6vw;
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.sets {
+    background: #ffc83d;
+    color: #0A1A3A;
+    font-weight: 800;
+    border-radius: 0.6vw;
+    padding: 0 0.6vw;
+    font-size: 1.8vw;
+}
+
+.pontos {
+    font-family: var(--fonte-titulo);
+    font-size: 5vw;
+    font-weight: 800;
+    min-width: 7vw;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.espera {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    font-size: 1.7vw;
+    gap: 0.4vh;
+}
+
+.espera .x {
+    color: #8a93b8;
+}
+
+.rotulo {
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-weight: 800;
+    color: #ffc83d;
+    font-size: 1.2vw;
+}
+
+.fila {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    white-space: nowrap;
+    gap: 1vw 2vw;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 1vw;
+    padding: 1.4vh 1.5vw;
+    font-size: 1.5vw;
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+}
+
+.fila b {
+    color: #8a93b8;
+    margin: 0 0.4vw;
+}

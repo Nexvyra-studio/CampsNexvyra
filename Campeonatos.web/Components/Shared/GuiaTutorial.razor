@@ -1,0 +1,379 @@
+@* Pergunta de primeiro uso + cartão do passo a passo.
+   Fica no MainLayout. Os botões do cartão avançam direto no servidor, sem depender
+   do JS — assim nunca travam, mesmo que a troca de página recrie o componente.
+   O JS só cuida do destaque amarelo, da trava da tela e de avisar cliques/campos. *@
+@implements IAsyncDisposable
+@inject TutorialService Tutorial
+@inject UsuarioAtual UsuarioAtual
+@inject NavigationManager Navegacao
+@inject IJSRuntime JS
+
+@if (mostrarPergunta)
+{
+    <div class="tutorial-fundo">
+        <div class="tutorial-pergunta" role="dialog" aria-modal="true" aria-labelledby="tutorial-titulo">
+            <div class="tutorial-icone"><i class="bi bi-signpost-2"></i></div>
+            <h2 id="tutorial-titulo">Primeira vez por aqui?</h2>
+            <p>Quer que o sistema te mostre, passo a passo, como montar um campeonato?</p>
+
+            <div class="d-grid gap-2">
+                <button type="button" class="btn btn-primary btn-lg" @onclick="ResponderSimAsync">
+                    <i class="bi bi-play-circle"></i> Sim, me mostre
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-lg" @onclick="ResponderNaoAsync">Não, obrigado</button>
+            </div>
+
+            <div class="form-check mt-3 text-start">
+                <input class="form-check-input" type="checkbox" id="tutorial-nao-mostrar" @bind="naoMostrarNovamente" />
+                <label class="form-check-label" for="tutorial-nao-mostrar">Não mostrar esta mensagem novamente</label>
+            </div>
+        </div>
+    </div>
+}
+else if (passo is not null)
+{
+    var partes = PartesDaPagina(out var naPagina);
+    var idx = partes.Length > 0 ? Math.Min(indiceParte, partes.Length - 1) : 0;
+    var parte = partes.Length > 0 ? partes[idx] : null;
+    var ultima = idx >= partes.Length - 1;
+
+    <aside class="tutorial-cartao @(minimizado ? "minimizado" : "")" aria-live="polite">
+        @if (minimizado)
+        {
+            <button type="button" class="tutorial-reabrir" @onclick="() => minimizado = false">
+                <i class="bi bi-signpost-2"></i> Passo @passo.Numero de @TutorialService.TotalPassos
+            </button>
+        }
+        else
+        {
+            <div class="tutorial-topo">
+                <span>Passo @passo.Numero de @TutorialService.TotalPassos · @passo.Titulo</span>
+                <button type="button" class="tutorial-fechar" aria-label="Minimizar" @onclick="() => minimizado = true">
+                    <i class="bi bi-chevron-down"></i>
+                </button>
+            </div>
+            <div class="tutorial-barra"><span style="width: @(passo.Numero * 100 / TutorialService.TotalPassos)%"></span></div>
+
+            @if (!naPagina)
+            {
+                <p class="tutorial-instrucao">Vá para a tela certa para continuar este passo.</p>
+            }
+            else if (parte is not null)
+            {
+                <p class="tutorial-instrucao">@parte.Texto</p>
+            }
+
+            @if (naPagina && partes.Length > 1)
+            {
+                <div class="tutorial-pontos" aria-label="@($"Parte {idx + 1} de {partes.Length}")">
+                    @for (var i = 0; i < partes.Length; i++)
+                    {
+                        <span class="@(i < idx ? "feito" : i == idx ? "atual" : "")"></span>
+                    }
+                </div>
+            }
+
+            <div class="tutorial-acoes">
+                <button type="button" class="btn btn-link btn-sm tutorial-sair" @onclick="SairAsync">Sair do tutorial</button>
+                <div class="d-flex gap-2 ms-auto">
+                    @if (naPagina && idx > 0)
+                    {
+                        <button type="button" class="btn btn-outline-light btn-sm" @onclick="VoltarParteAsync"><i class="bi bi-arrow-left"></i> Voltar</button>
+                    }
+                    @if (!naPagina)
+                    {
+                        <a class="btn btn-warning btn-sm" href="@passo.Link"><i class="bi bi-arrow-right"></i> Ir para lá</a>
+                    }
+                    else if (!ultima)
+                    {
+                        <button type="button" class="btn btn-warning btn-sm" @onclick="AvancarParteAsync">Próximo <i class="bi bi-arrow-right"></i></button>
+                    }
+                    else if (parte is { Tipo: "esperar" })
+                    {
+                        <button type="button" class="btn btn-outline-light btn-sm" @onclick="ConferirAgoraAsync"><i class="bi bi-arrow-clockwise"></i> Já fiz, conferir</button>
+                    }
+                </div>
+            </div>
+        }
+    </aside>
+}
+else if (concluiuAgora)
+{
+    <aside class="tutorial-cartao tutorial-fim" aria-live="polite">
+        <div class="tutorial-icone"><i class="bi bi-trophy"></i></div>
+        <h3>Pronto, você já sabe usar!</h3>
+        <p>O jogo começou. Agora é só acompanhar o placar nas quadras e o sistema monta o mata-mata sozinho.</p>
+        <button type="button" class="btn btn-primary btn-sm" @onclick="() => concluiuAgora = false">Fechar</button>
+    </aside>
+}
+
+@code {
+    private readonly string donoId = Guid.NewGuid().ToString("N");
+    private int? organizadorCodigo;
+    private bool mostrarPergunta;
+    private bool naoMostrarNovamente;
+    private PassoTutorial? passo;
+    private int indiceParte;
+    private string? ultimaChave;
+    private string? paginaAnterior;
+    private bool minimizado;
+    private bool concluiuAgora;
+    private PeriodicTimer? timer;
+    private bool descartado;
+    private DotNetObjectReference<GuiaTutorial>? referencia;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            await EmpurrarAsync();
+            return;
+        }
+
+        organizadorCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (organizadorCodigo is null)
+            return;
+
+        referencia = DotNetObjectReference.Create(this);
+        paginaAnterior = Caminho();
+
+        var situacao = await Tutorial.ObterSituacaoAsync(organizadorCodigo.Value);
+        if (situacao == SituacaoTutorial.Perguntar)
+        {
+            // "Não" sem marcar a caixa: só pergunta de novo no próximo login
+            var adiado = await JS.InvokeAsync<bool>("tutorial.adiado");
+            mostrarPergunta = !adiado;
+            StateHasChanged();
+        }
+        else if (situacao == SituacaoTutorial.EmAndamento)
+        {
+            await AtualizarAsync();
+            IniciarConferencia();
+            StateHasChanged();
+        }
+
+        Navegacao.LocationChanged += AoNavegar;
+    }
+
+    // Diz ao JS o que acender/travar agora. Chamado a cada render (é barato).
+    private async Task EmpurrarAsync()
+    {
+        var partes = PartesDaPagina(out var naPagina);
+
+        if (passo is null || !naPagina || partes.Length == 0)
+        {
+            // Sem nada para acender nesta tela: desliga a trava e o escurecimento
+            if (ultimaChave is not null)
+            {
+                ultimaChave = null;
+                try { await JS.InvokeVoidAsync("tutorial.destravar", donoId); } catch { }
+            }
+            return;
+        }
+
+        var idx = Math.Min(indiceParte, partes.Length - 1);
+        var parte = partes[idx];
+        var chave = $"{passo!.Numero}|{Caminho()}|{idx}";
+        var rolar = chave != ultimaChave;
+        ultimaChave = chave;
+
+        try
+        {
+            await JS.InvokeVoidAsync("tutorial.focar", donoId, parte.Alvo, parte.Tipo,
+                true, rolar, idx < partes.Length - 1, referencia);
+        }
+        catch { }
+    }
+
+    // Botão "Próximo": sempre avança, para nunca prender a pessoa num campo.
+    // Se o campo estiver vazio, só dá um empurrãozinho (foca/sacode) mas segue em frente —
+    // os campos obrigatórios são cobrados de verdade no botão Criar campeonato.
+    private void AvancarParteAsync()
+    {
+        var partes = PartesDaPagina(out var naPagina);
+        if (!naPagina || partes.Length == 0)
+            return;
+
+        var idx = Math.Min(indiceParte, partes.Length - 1);
+        if (idx < partes.Length - 1)
+        {
+            indiceParte = idx + 1;
+            StateHasChanged();
+        }
+    }
+
+    private void VoltarParteAsync()
+    {
+        if (indiceParte > 0)
+        {
+            indiceParte--;
+            StateHasChanged();
+        }
+    }
+
+    // O JS avisa quando a pessoa tocou/preencheu o que estava aceso (ou quando sumiu)
+    [JSInvokable]
+    public Task AutoAvancarAsync(string alvo)
+    {
+        var partes = PartesDaPagina(out var naPagina);
+        if (naPagina && partes.Length > 0)
+        {
+            var idx = Math.Min(indiceParte, partes.Length - 1);
+            if (idx < partes.Length - 1 && partes[idx].Alvo == alvo)
+            {
+                indiceParte = idx + 1;
+                StateHasChanged();
+            }
+        }
+        return Task.CompletedTask;
+    }
+
+    // "Já fiz, conferir": confere na hora. Se nada mudou de verdade, pula para o próximo
+    // passo mesmo assim (ex.: formar duplas num teste solo, sem ninguém inscrito).
+    private async Task ConferirAgoraAsync()
+    {
+        var antes = passo?.Numero ?? 0;
+        await AtualizarAsync();
+
+        if (antes > 0 && passo is not null && passo.Numero == antes)
+        {
+            await Tutorial.PularAsync(organizadorCodigo!.Value, antes);
+            await AtualizarAsync();
+        }
+
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public async Task ReconferirAsync()
+    {
+        await AtualizarAsync();
+        StateHasChanged();
+    }
+
+    private async Task ResponderSimAsync()
+    {
+        await Tutorial.AlterarSituacaoAsync(organizadorCodigo!.Value, SituacaoTutorial.EmAndamento);
+        mostrarPergunta = false;
+        await AtualizarAsync();
+        IniciarConferencia();
+    }
+
+    private async Task ResponderNaoAsync()
+    {
+        if (naoMostrarNovamente)
+            await Tutorial.AlterarSituacaoAsync(organizadorCodigo!.Value, SituacaoTutorial.NaoMostrar);
+        else
+            await JS.InvokeVoidAsync("tutorial.adiar");
+
+        mostrarPergunta = false;
+    }
+
+    private async Task SairAsync()
+    {
+        await Tutorial.AlterarSituacaoAsync(organizadorCodigo!.Value, SituacaoTutorial.NaoMostrar);
+        passo = null;
+        ultimaChave = null;
+        timer?.Dispose();
+        try { await JS.InvokeVoidAsync("tutorial.destravar", donoId); } catch { }
+    }
+
+    private async Task AtualizarAsync()
+    {
+        if (organizadorCodigo is null)
+            return;
+
+        var anterior = passo;
+        passo = await Tutorial.ObterPassoAsync(organizadorCodigo.Value);
+
+        // Mudou de passo: volta para a primeira parte e reabre o cartão
+        if (passo is not null && passo.Numero != anterior?.Numero)
+        {
+            minimizado = false;
+            indiceParte = 0;
+        }
+
+        if (anterior is not null && passo is null)
+        {
+            concluiuAgora = await Tutorial.ObterSituacaoAsync(organizadorCodigo.Value) == SituacaoTutorial.Concluido;
+            timer?.Dispose();
+        }
+    }
+
+    // Confere a cada 1,5 segundo se o passo foi feito (as outras telas não avisam este cartão)
+    private void IniciarConferencia()
+    {
+        timer?.Dispose();
+        timer = new PeriodicTimer(TimeSpan.FromMilliseconds(1500));
+        _ = ConferirAsync(timer);
+    }
+
+    private async Task ConferirAsync(PeriodicTimer t)
+    {
+        try
+        {
+            while (await t.WaitForNextTickAsync() && !descartado)
+            {
+                // Um erro numa verificação não pode matar o laço, senão os passos de
+                // "esperar" nunca mais avançariam sozinhos
+                try
+                {
+                    await InvokeAsync(async () =>
+                    {
+                        await AtualizarAsync();
+                        StateHasChanged();
+                    });
+                }
+                catch (ObjectDisposedException) { throw; }
+                catch { }
+            }
+        }
+        catch (ObjectDisposedException) { }
+    }
+
+    private void AoNavegar(object? sender, LocationChangedEventArgs e)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            // Trocou de página: as partes são outras, volta para a primeira
+            if (Caminho() != paginaAnterior)
+            {
+                paginaAnterior = Caminho();
+                indiceParte = 0;
+            }
+            await AtualizarAsync();
+            StateHasChanged();
+        });
+    }
+
+    private string Caminho() =>
+        Navegacao.ToBaseRelativePath(Navegacao.Uri).Split('?', '#')[0].TrimEnd('/');
+
+    // As partes do passo para a página atual
+    private SubPasso[] PartesDaPagina(out bool naPagina)
+    {
+        if (passo is not null && passo.Paginas.TryGetValue(Caminho(), out var partes))
+        {
+            naPagina = true;
+            return partes;
+        }
+
+        naPagina = false;
+        return [];
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        descartado = true;
+        timer?.Dispose();
+        Navegacao.LocationChanged -= AoNavegar;
+        try
+        {
+            // Passa o donoId: se uma instância mais nova já assumiu, o JS ignora
+            await JS.InvokeVoidAsync("tutorial.destravar", donoId);
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        referencia?.Dispose();
+    }
+}

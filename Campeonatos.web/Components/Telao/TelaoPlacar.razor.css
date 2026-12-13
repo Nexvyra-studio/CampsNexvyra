@@ -1,0 +1,225 @@
+.placar {
+    height: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 3vh 2.5vw 3vh;
+    gap: 2.2vh;
+}
+
+/* ---------- Topo ---------- */
+.topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 2vw;
+}
+
+.campeonato {
+    font-family: var(--fonte-titulo);
+    font-size: min(3.4vw, 6vh);
+    font-weight: 800;
+    text-shadow: 0 0.4vh 2vh rgba(0, 0, 0, 0.4);
+}
+
+.quadra {
+    font-family: var(--fonte-titulo);
+    background: #ffc83d;
+    color: #0A1A3A;
+    padding: 0.6vh 1.6vw;
+    border-radius: 999px;
+    font-size: min(2.2vw, 4vh);
+    font-weight: 800;
+    box-shadow: 0 0 3vh rgba(255, 200, 61, 0.45);
+    white-space: nowrap;
+}
+
+.info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8vh 1vw;
+}
+
+.fase {
+    font-family: var(--fonte-titulo);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #ffc83d;
+    font-size: min(1.8vw, 3.2vh);
+    margin-right: 0.5vw;
+}
+
+.chip {
+    font-size: min(1.4vw, 2.6vh);
+    color: #dbe3ff;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 0.35vh 1vw;
+    border-radius: 999px;
+}
+
+.chip.parcial {
+    color: #aab9e6;
+}
+
+/* ---------- Confronto ---------- */
+.confronto {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: stretch;
+    gap: 0;
+    position: relative;
+}
+
+.time {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3vh 2vw;
+    border-radius: 2.2vw;
+    overflow: hidden;
+    transition: transform 0.5s ease, box-shadow 0.5s ease, filter 0.5s ease;
+    animation: telao-entrar-baixo 0.6s ease-out both;
+}
+
+/* Brilho diagonal em cada painel */
+.time::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, transparent 40%);
+    pointer-events: none;
+}
+
+.time-a {
+    background: linear-gradient(160deg, #2f7bea 0%, #1546a8 55%, #0c2c6e 100%);
+    box-shadow: 0 2vh 6vh rgba(47, 123, 234, 0.3);
+    margin-right: -1.5vw;
+}
+
+.time-b {
+    background: linear-gradient(200deg, #f0455a 0%, #b51f35 55%, #6e0f1f 100%);
+    box-shadow: 0 2vh 6vh rgba(240, 69, 90, 0.3);
+    margin-left: -1.5vw;
+}
+
+/* Quem está na frente: cresce um pouco e ganha contorno dourado */
+.time.lider {
+    transform: scale(1.03);
+    box-shadow: 0 0 0 0.5vh #ffc83d, 0 0 7vh rgba(255, 200, 61, 0.45);
+    z-index: 1;
+}
+
+.confronto:has(.lider) .time:not(.lider) {
+    filter: saturate(0.75) brightness(0.85);
+}
+
+.nome {
+    position: relative;
+    font-family: var(--fonte-titulo);
+    font-weight: 800;
+    font-size: min(3vw, 5.4vh);
+    line-height: 1.1;
+    text-shadow: 0 0.4vh 1.5vh rgba(0, 0, 0, 0.35);
+}
+
+.pontos {
+    position: relative;
+    font-family: var(--fonte-titulo);
+    font-weight: 900;
+    font-size: min(16vw, 30vh);
+    line-height: 0.95;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1vh 4vh rgba(0, 0, 0, 0.35);
+    animation: ponto-pop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+/* Cada ponto novo recria o número (@key) e ele "pula" */
+@keyframes ponto-pop {
+    0% { transform: scale(1.35); opacity: 0.4; }
+    60% { transform: scale(0.96); opacity: 1; }
+    100% { transform: scale(1); }
+}
+
+.sets {
+    position: relative;
+    margin-top: 1vh;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-size: min(1.4vw, 2.6vh);
+    background: rgba(0, 0, 0, 0.28);
+    padding: 0.5vh 1.2vw;
+    border-radius: 999px;
+}
+
+.sets b {
+    color: #ffc83d;
+    font-size: 1.3em;
+    margin-left: 0.4vw;
+}
+
+/* VS no meio, por cima dos dois painéis */
+.vs {
+    align-self: center;
+    z-index: 2;
+    width: min(7vw, 13vh);
+    height: min(7vw, 13vh);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #0A1A3A;
+    border: 0.5vh solid #ffc83d;
+    box-shadow: 0 0 4vh rgba(0, 0, 0, 0.5), 0 0 3vh rgba(255, 200, 61, 0.35);
+    font-family: var(--fonte-titulo);
+    font-weight: 900;
+    font-size: min(2.6vw, 4.6vh);
+    color: #ffc83d;
+    text-align: center;
+    line-height: 1;
+}
+
+.fim-set {
+    font-size: 0.5em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    animation: piscar-fim 1s ease-in-out infinite;
+}
+
+@keyframes piscar-fim {
+    50% { opacity: 0.35; }
+}
+
+/* ---------- Próximo jogo ---------- */
+.proximo {
+    display: flex;
+    align-items: center;
+    gap: 2vw;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 1.2vw;
+    padding: 1.6vh 2vw;
+    font-size: min(2.3vw, 4vh);
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+}
+
+.proximo .rotulo {
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-size: min(1.5vw, 2.8vh);
+    font-weight: 800;
+    color: #ffc83d;
+    white-space: nowrap;
+}
+
+.proximo b {
+    color: #ffc83d;
+    margin: 0 0.6vw;
+}

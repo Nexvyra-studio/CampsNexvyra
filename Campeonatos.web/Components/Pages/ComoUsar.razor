@@ -1,0 +1,19 @@
+@page "/como-usar"
+@attribute [Authorize]
+@inject TutorialService Tutorial
+@inject UsuarioAtual UsuarioAtual
+@inject NavigationManager Navegacao
+
+@* Recomeça o passo a passo e volta para o início *@
+<PageTitle>Como usar</PageTitle>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        var codigo = await UsuarioAtual.ObterCodigoAsync();
+        if (codigo is not null)
+            await Tutorial.AlterarSituacaoAsync(codigo.Value, SituacaoTutorial.EmAndamento);
+
+        Navegacao.NavigateTo("", forceLoad: true);
+    }
+}

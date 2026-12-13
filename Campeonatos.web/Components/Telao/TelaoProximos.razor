@@ -1,0 +1,96 @@
+@using Campeonatos.web.Services
+@* Tela entre jogos: resultado do último jogo (à esquerda) + próximos jogos (à direita) *@
+<div class="tela">
+    <div class="topo">
+        <span class="campeonato">@NomeCampeonato</span>
+        @if (!string.IsNullOrEmpty(NomeQuadra))
+        {
+            <span class="quadra"><i class="bi bi-geo-alt-fill"></i> @NomeQuadra</span>
+        }
+    </div>
+
+    <div class="corpo @(Ultimo is null ? "sem-ultimo" : "")">
+        @if (Ultimo is not null)
+        {
+            var venceuA = Ultimo.Partida.DuplaVencedoraCodigo == Ultimo.Partida.DuplaACodigo;
+            <section class="ultimo" @key="Ultimo.Partida.Codigo">
+                <div class="rotulo"><i class="bi bi-flag-fill"></i> Último resultado</div>
+                <div class="descricao">@Ultimo.DescricaoCurta</div>
+
+                <div class="dupla @(venceuA ? "vencedor" : "perdedor")">
+                    @if (venceuA) { <span class="trofeu"><i class="bi bi-trophy-fill"></i></span> }
+                    <span>@Ultimo.NomeA</span>
+                </div>
+                <div class="placar-final">@PlacarPrincipal(Ultimo)</div>
+                <div class="dupla @(!venceuA ? "vencedor" : "perdedor")">
+                    @if (!venceuA) { <span class="trofeu"><i class="bi bi-trophy-fill"></i></span> }
+                    <span>@Ultimo.NomeB</span>
+                </div>
+
+                @if (Ultimo.Sets.Count > 1)
+                {
+                    <div class="parciais">
+                        @foreach (var s in Ultimo.Sets)
+                        {
+                            <span>Set @s.Numero: @s.PontosDuplaA-@s.PontosDuplaB</span>
+                        }
+                    </div>
+                }
+            </section>
+        }
+
+        <section class="proximos">
+            <div class="titulo"><i class="bi bi-lightning-charge-fill"></i> Próximos jogos</div>
+
+            @if (!Proximos.Any())
+            {
+                <div class="vazio">Não há mais jogos na fila.</div>
+            }
+            else
+            {
+                <div class="lista">
+                    @for (var i = 0; i < Math.Min(Proximos.Count, Limite); i++)
+                    {
+                        var p = Proximos[i];
+                        var posicao = i + 1;
+                        <div class="item @(p.NomeQuadra is not null ? "chamado" : "")" @key="p.Jogo.Partida.Codigo" style="animation-delay: @(i * 0.08)s">
+                            <span class="numero">@posicao</span>
+                            <span class="jogo">
+                                <span class="duplas">@p.Jogo.NomeA <b>x</b> @p.Jogo.NomeB</span>
+                                <span class="detalhe">@p.Jogo.DescricaoCurta</span>
+                            </span>
+                            <span class="onde">
+                                @if (p.NomeQuadra is not null)
+                                {
+                                    <span class="selo-agora">Agora · @p.NomeQuadra</span>
+                                }
+                                else
+                                {
+                                    <span class="selo-fila">Na fila</span>
+                                }
+                            </span>
+                        </div>
+                    }
+                </div>
+                @if (Proximos.Count > Limite)
+                {
+                    <div class="mais">e mais @(Proximos.Count - Limite) jogos</div>
+                }
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string NomeCampeonato { get; set; } = string.Empty;
+    [Parameter] public string? NomeQuadra { get; set; }
+    [Parameter] public JogoAoVivo? Ultimo { get; set; }
+    [Parameter] public List<ProximoJogo> Proximos { get; set; } = new();
+    [Parameter] public int Limite { get; set; } = 6;
+
+    // 1 set: "21 x 18". Mais sets: "2 x 1" (as parciais aparecem embaixo)
+    private static string PlacarPrincipal(JogoAoVivo j) =>
+        j.Sets.Count == 1
+            ? $"{j.Sets[0].PontosDuplaA} x {j.Sets[0].PontosDuplaB}"
+            : $"{j.SetsA} x {j.SetsB}";
+}

@@ -1,0 +1,94 @@
+@page "/campeonatos/{Codigo:int}/tabela"
+@rendermode InteractiveServer
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject UsuarioAtual UsuarioAtual
+@inject ChaveService ChaveServico
+@inject MataMataService MataMataServico
+@inject IJSRuntime JS
+
+<PageTitle>Compartilhar tabela</PageTitle>
+
+@if (carregando)
+{
+    <p>Carregando...</p>
+}
+else if (campeonato is null)
+{
+    <div class="alert alert-warning">Campeonato não encontrado.</div>
+    <a class="btn btn-outline-secondary" href="campeonatos">Voltar para meus campeonatos</a>
+}
+else if (!chaves.Any())
+{
+    <a class="text-decoration-none d-inline-block mb-2" href="campeonatos/@Codigo">&larr; @campeonato.Nome</a>
+    <div class="alert alert-info">As chaves ainda não foram montadas.</div>
+}
+else
+{
+    <CabecalhoPagina Titulo="Compartilhar tabela" VoltarLink="@($"campeonatos/{Codigo}/chaves")" VoltarTexto="Chaves e jogos" />
+
+    @* Botões com onclick em JavaScript puro: o celular só abre o compartilhar se for logo depois do toque *@
+    <div class="d-grid gap-2 d-sm-flex mb-3">
+        <button type="button" class="btn btn-success btn-lg" data-compartilhar="compartilhar" disabled
+                onclick="campeonatos.compartilhar()">Preparando imagem...</button>
+        <button type="button" class="btn btn-outline-secondary" data-compartilhar="baixar" disabled
+                onclick="campeonatos.baixar()">Baixar imagem</button>
+    </div>
+
+
+    <CartaoTabela NomeCampeonato="@campeonato.Nome" Subtitulo="@Subtitulo" Regras="@Regras" Chaves="@chaves" ResultadoPodio="@podio" />
+}
+
+@code {
+    [Parameter] public int Codigo { get; set; }
+
+    private Campeonato? campeonato;
+    private List<ChaveComJogos> chaves = new();
+    private Fase? faseGrupos;
+    private List<LugarPodio> podio = new();
+    private bool carregando = true;
+    private bool imagemPreparada;
+
+    private string Subtitulo =>
+        string.Join(" · ", new[]
+        {
+            campeonato!.DataCampeonato?.ToString("dd/MM/yyyy"),
+            campeonato.Modalidade == Modalidade.Areia ? "Vôlei de areia" : "Vôlei de quadra"
+        }.Where(t => !string.IsNullOrEmpty(t)));
+
+    private string? Regras => faseGrupos is null
+        ? null
+        : $"Fase de grupos: sets de {faseGrupos.PontosPorSet} pontos, " +
+          (faseGrupos.MelhorDe == 1 ? "1 set" : $"melhor de {faseGrupos.MelhorDe}") +
+          (faseGrupos.DiferencaMinima ? ", vantagem de 2" : "");
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var organizadorCodigo = await UsuarioAtual.ObterCodigoAsync();
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        campeonato = await db.Campeonatos.AsNoTracking()
+            .Where(OrganizacaoService.QuemOrganiza(organizadorCodigo))
+            .FirstOrDefaultAsync(c => c.Codigo == Codigo);
+
+        if (campeonato is not null)
+        {
+            chaves = await ChaveServico.ObterTabelaAsync(Codigo);
+            faseGrupos = await db.Fases.AsNoTracking()
+                .FirstOrDefaultAsync(f => f.CampeonatoCodigo == Codigo && f.Tipo == TipoFase.Grupos);
+            podio = await MataMataServico.ObterPodioAsync(Codigo);
+        }
+
+        carregando = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Assim que o cartão aparece na tela, gera a imagem em segundo plano
+        if (!imagemPreparada && !carregando && campeonato is not null && chaves.Any())
+        {
+            imagemPreparada = true;
+            var nomeArquivo = $"tabela-{campeonato.Slug}.png";
+            await JS.InvokeVoidAsync("campeonatos.prepararImagem", "cartao-tabela", nomeArquivo, $"Tabela - {campeonato.Nome}");
+        }
+    }
+}

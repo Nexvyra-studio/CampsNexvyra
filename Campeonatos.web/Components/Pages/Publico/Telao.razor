@@ -1,0 +1,282 @@
+@page "/campeonato/{Slug}/telao"
+@layout Campeonatos.web.Components.Telao.LayoutTelao
+@rendermode InteractiveServer
+@implements IDisposable
+@using Campeonatos.web.Components.Telao
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject JogoService JogoServico
+@inject MataMataService MataMataServico
+@inject IJSRuntime JS
+@inject NavigationManager Navegacao
+
+@* Tela para TV/telão. Pública, só leitura, atualiza sozinha a cada 2 segundos.
+   ?quadra=5  -> telão de uma quadra
+   ?quadra=todas -> todas as quadras lado a lado
+   Com 1 quadra ativa (ex.: final), qualquer telão mostra essa quadra.
+   Telão de uma quadra que foi desligada passa a mostrar todas. *@
+
+<PageTitle>@(campeonato is null ? "Telão" : $"Telão - {campeonato.Nome}")</PageTitle>
+
+<div class="telao-palco @(MostrarQr ? "com-qr" : "")">
+    <main class="telao-conteudo">
+        @if (carregando)
+        {
+            <div class="telao-centro">Carregando...</div>
+        }
+        else if (campeonato is null)
+        {
+            <div class="telao-centro">Campeonato não encontrado.</div>
+        }
+        else if (podio.Count == 1)
+        {
+            @* ---------- Campeonato encerrado: só o campeão ---------- *@
+            <div class="telao-centro">
+                <div class="telao-campeao">
+                    <div class="telao-campeao-camp">@campeonato.Nome</div>
+                    <div class="telao-campeao-rotulo">Campeões</div>
+                    <div class="telao-campeao-nome">@podio[0].Nome</div>
+                </div>
+            </div>
+        }
+        else if (podio.Any())
+        {
+            @* ---------- Campeonato encerrado: pódio ---------- *@
+            <div class="telao-centro">
+                <div class="telao-podio">
+                    <div class="telao-campeao-camp">@campeonato.Nome</div>
+                    <div class="telao-campeao-rotulo">@PremiacaoRegras.TituloResultado(podio)</div>
+                    <Podio Lugares="podio" Escuro="true" Grande="true" />
+                </div>
+            </div>
+        }
+        else if (Quadra is null)
+        {
+            @* ---------- Escolha do telão ---------- *@
+            <div class="telao-centro">
+                <div class="telao-escolha">
+                    <h1>@campeonato.Nome</h1>
+                    <p>Escolha o que este telão vai mostrar:</p>
+                    @if (!quadras.Any())
+                    {
+                        <p class="text-warning">O organizador ainda não cadastrou as quadras.</p>
+                    }
+                    else
+                    {
+                        <div class="d-grid gap-3">
+                            @foreach (var q in Ativas)
+                            {
+                                <a class="btn btn-light btn-lg" href="campeonato/@Slug/telao?quadra=@q.Codigo">@q.Nome</a>
+                            }
+                            @if (Ativas.Count > 1)
+                            {
+                                <a class="btn btn-warning btn-lg" href="campeonato/@Slug/telao?quadra=todas">Todas as quadras</a>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        else if (QuadraEfetiva == "todas")
+        {
+            <TelaoQuadras NomeCampeonato="@campeonato.Nome" Quadras="@painel" Fila="@fila" />
+        }
+        else if (quadraAtual is null)
+        {
+            <div class="telao-centro">Quadra não encontrada.</div>
+        }
+        else if (jogo is { Comecou: true })
+        {
+            <TelaoPlacar Jogo="@jogo" Proximo="@ProximoDestaQuadra" NomeCampeonato="@campeonato.Nome" NomeQuadra="@quadraAtual.Nome" />
+        }
+        else
+        {
+            <TelaoProximos NomeCampeonato="@campeonato.Nome" NomeQuadra="@quadraAtual.Nome" Ultimo="@ultimo" Proximos="@proximos" />
+        }
+    </main>
+
+    @* Coluna da direita: só o QR code grande e uma legenda curta. Só enquanto há jogos. *@
+    @if (MostrarQr)
+    {
+        <aside class="telao-lateral">
+            @* Nome da quadra no canto de cima à direita (no lugar do que fica no topo da tela) *@
+            @if (QuadraEfetiva != "todas" && quadraAtual is not null)
+            {
+                <span class="telao-lateral-quadra"><i class="bi bi-geo-alt-fill"></i> @quadraAtual.Nome</span>
+            }
+            <span class="telao-lateral-espaco"></span>
+            <span class="telao-ao-vivo"><span class="pulso"></span> AO VIVO</span>
+            <div class="telao-lateral-qr">@((MarkupString)qrSvg!)</div>
+            <div class="telao-lateral-texto">
+                <strong>Placar no celular</strong>
+                <span>Aponte a câmera</span>
+            </div>
+        </aside>
+    }
+</div>
+
+@* Botão discreto para colocar em tela cheia (some quando já está em tela cheia) *@
+<button type="button" class="telao-tela-cheia" onclick="document.documentElement.requestFullscreen && document.documentElement.requestFullscreen()">Tela cheia</button>
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+    [SupplyParameterFromQuery(Name = "quadra")] public string? Quadra { get; set; }
+
+    private Campeonato? campeonato;
+    private bool carregando = true;
+
+    private List<Quadra> quadras = new();
+    private Quadra? quadraAtual;
+
+    // Uma quadra
+    private JogoAoVivo? jogo;
+    private JogoAoVivo? ultimo;
+    private List<ProximoJogo> proximos = new();
+
+    // Todas
+    private List<QuadraPainel> painel = new();
+    private List<JogoAoVivo> fila = new();
+
+    // Pódio do campeonato encerrado (vazio enquanto há jogos)
+    private List<LugarPodio> podio = new();
+
+    private bool MostrarQr => qrSvg is not null && !podio.Any() && Quadra is not null && campeonato is not null;
+
+    // QR code do placar no celular (refeito só quando o endereço muda)
+    private string? qrSvg;
+    private string? qrEndereco;
+
+    private Timer? atualizador;
+    private int atualizando;   // 1 enquanto uma atualização está rodando
+
+    private List<Quadra> Ativas => quadras.Where(q => q.Ativa).ToList();
+
+    // O que este telão mostra de verdade:
+    // - 1 quadra ativa: sempre ela (todos os telões com o mesmo placar)
+    // - quadra pedida foi desligada: todas as quadras
+    private string? QuadraEfetiva
+    {
+        get
+        {
+            if (Quadra is null)
+                return null;
+
+            var ativas = Ativas;
+            if (ativas.Count == 1)
+                return ativas[0].Codigo.ToString();
+
+            if (Quadra != "todas" && ativas.Count > 1 && !ativas.Any(q => q.Codigo.ToString() == Quadra))
+                return "todas";
+
+            return Quadra;
+        }
+    }
+
+    // Próximo jogo desta quadra: o primeiro da fila (é ele que entra quando esta quadra liberar)
+    private JogoAoVivo? ProximoDestaQuadra => proximos.FirstOrDefault(p => p.NomeQuadra is null)?.Jogo;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        campeonato = await db.Campeonatos.AsNoTracking().FirstOrDefaultAsync(c => c.Slug == Slug);
+
+        if (campeonato is not null)
+        {
+            quadras = await JogoServico.ListarQuadrasDoCampeonatoAsync(campeonato.Codigo);
+            await AtualizarAsync();
+        }
+
+        carregando = false;
+    }
+
+    private bool fogosLigados;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && campeonato is not null && atualizador is null)
+        {
+            atualizador = new Timer(async _ =>
+            {
+                // A anterior ainda não terminou (banco lento): pula esta vez em vez de acumular
+                if (Interlocked.Exchange(ref atualizando, 1) == 1)
+                    return;
+
+                try
+                {
+                    await InvokeAsync(async () =>
+                    {
+                        await AtualizarAsync();
+                        StateHasChanged();
+                    });
+                }
+                catch
+                {
+                    // Se uma atualização falhar (rede/banco), a próxima tenta de novo
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref atualizando, 0);
+                }
+            }, null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+        }
+
+        // Fogos de artifício enquanto o resultado estiver na tela
+        var deveSoltar = podio.Any();
+        if (deveSoltar && !fogosLigados)
+        {
+            fogosLigados = true;
+            try { await JS.InvokeVoidAsync("fogos.iniciar"); } catch { }
+        }
+        else if (!deveSoltar && fogosLigados)
+        {
+            fogosLigados = false;
+            try { await JS.InvokeVoidAsync("fogos.parar"); } catch { }
+        }
+    }
+
+    private async Task AtualizarAsync()
+    {
+        if (campeonato is null)
+            return;
+
+        // O campeonato pode ter terminado enquanto o telão estava aberto
+        podio = await MataMataServico.ObterPodioAsync(campeonato.Codigo);
+        if (podio.Any() || Quadra is null)
+            return;
+
+        // As quadras podem mudar durante o campeonato (ex.: mata-mata com 1 quadra só)
+        quadras = await JogoServico.ListarQuadrasDoCampeonatoAsync(campeonato.Codigo);
+
+        var mostrar = QuadraEfetiva;
+        AtualizarQr(mostrar);
+
+        if (mostrar == "todas")
+        {
+            painel = await JogoServico.ListarQuadrasAsync(campeonato.Codigo);
+            fila = await JogoServico.ListarFilaAsync(campeonato.Codigo);
+            return;
+        }
+
+        quadraAtual = int.TryParse(mostrar, out var codigo) ? quadras.FirstOrDefault(q => q.Codigo == codigo) : null;
+        if (quadraAtual is null)
+            return;
+
+        jogo = await JogoServico.ObterJogoDaQuadraAsync(quadraAtual.Codigo);
+        proximos = await JogoServico.ListarProximosAsync(campeonato.Codigo);
+        if (jogo is not { Comecou: true })
+            ultimo = await JogoServico.ObterUltimoResultadoAsync(quadraAtual.Codigo);
+    }
+
+    // O QR leva para a tela do celular desta quadra (ou de todas)
+    private void AtualizarQr(string? mostrar)
+    {
+        var endereco = $"{Navegacao.BaseUri}campeonato/{Slug}/ao-vivo"
+                       + (int.TryParse(mostrar, out var codigo) ? $"?quadra={codigo}" : "");
+        if (endereco == qrEndereco)
+            return;
+
+        qrEndereco = endereco;
+        qrSvg = QrCodeService.GerarSvg(endereco);
+    }
+
+    public void Dispose() => atualizador?.Dispose();
+}

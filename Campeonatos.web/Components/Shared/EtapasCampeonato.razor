@@ -1,0 +1,34 @@
+@* Trilha com as 5 etapas do campeonato. A etapa atual fica em amarelo. *@
+<ol class="etapas" style="--progresso: @Progresso" aria-label="Etapas do campeonato">
+    @for (var i = 0; i < Nomes.Length; i++)
+    {
+        var classe = i < Atual ? "feita" : i == Atual ? "atual" : "";
+        <li class="etapa @classe" aria-current="@(i == Atual ? "step" : null)">
+            <div class="etapa-marca">
+                @if (i < Atual)
+                {
+                    <i class="bi bi-check-lg"></i>
+                }
+                else
+                {
+                    @(i + 1)
+                }
+            </div>
+            <span class="etapa-nome">@Nomes[i]</span>
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter] public StatusCampeonato Status { get; set; }
+
+    // true = só mostra as etapas, sem marcar nenhuma (explicação do funcionamento)
+    [Parameter] public bool SemDestaque { get; set; }
+
+    private static readonly string[] Nomes = { "Criação", "Inscrições", "Duplas", "Jogos", "Encerrado" };
+
+    private int Atual => SemDestaque ? -1 : (int)Status;
+
+    // Quanto da linha da quadra fica azul (0 a 1)
+    private string Progresso => (Math.Max(Atual, 0) / 4.0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+}

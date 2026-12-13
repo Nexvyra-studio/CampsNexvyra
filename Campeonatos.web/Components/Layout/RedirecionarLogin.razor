@@ -1,0 +1,9 @@
+@inject NavigationManager Navegacao
+
+@code {
+    protected override void OnInitialized()
+    {
+        var voltarPara = "/" + Navegacao.ToBaseRelativePath(Navegacao.Uri);
+        Navegacao.NavigateTo($"/entrar?ReturnUrl={Uri.EscapeDataString(voltarPara)}", forceLoad: true);
+    }
+}

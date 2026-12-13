@@ -1,0 +1,228 @@
+.podio {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0.6rem;
+    padding-top: 0.5rem;
+}
+
+.degrau {
+    flex: 1 1 0;
+    max-width: 230px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.35rem;
+}
+
+.podio-nome {
+    display: flex;
+    flex-direction: column;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--noite);
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+}
+
+.degrau-1 .podio-nome {
+    font-size: 1.05rem;
+}
+
+.podio-bloco {
+    width: 100%;
+    display: grid;
+    place-items: center;
+    border-radius: 0.8rem 0.8rem 0 0;
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    font-size: 1.7rem;
+    line-height: 1;
+    margin-top: 0.2rem;
+    box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.08);
+}
+
+.degrau-1 .podio-bloco {
+    height: 5.6rem;
+    background: linear-gradient(180deg, #ffd761 0%, #f0b400 100%);
+    color: #5a3d00;
+}
+
+.degrau-2 .podio-bloco {
+    height: 4.1rem;
+    background: linear-gradient(180deg, #e3e9f2 0%, #a9b4c4 100%);
+    color: #34405a;
+}
+
+.degrau-3 .podio-bloco {
+    height: 3rem;
+    background: linear-gradient(180deg, #f0ae74 0%, #c26a2e 100%);
+    color: #4a2405;
+}
+
+.degrau-1 .medalha {
+    width: 2.6rem;
+    height: 2.6rem;
+    font-size: 1.3rem;
+}
+
+/* Fundo escuro (telão, celular, caixa do resultado) */
+.escuro .podio-nome {
+    color: #fff;
+}
+
+/* ---------- Telão ---------- */
+.grande {
+    gap: 1.6vw;
+}
+
+.grande .degrau {
+    max-width: 27vw;
+    gap: 1.2vh;
+}
+
+.grande .podio-nome {
+    font-size: 2.3vw;
+}
+
+.grande .degrau-1 .podio-nome {
+    font-size: 2.9vw;
+}
+
+.grande .podio-bloco {
+    font-size: 5vw;
+    border-radius: 1.2vw 1.2vw 0 0;
+}
+
+.grande .degrau-1 .podio-bloco { height: 26vh; }
+.grande .degrau-2 .podio-bloco { height: 19vh; }
+.grande .degrau-3 .podio-bloco { height: 13vh; }
+
+.grande .medalha {
+    width: 4.2vw;
+    height: 4.2vw;
+    font-size: 2vw;
+}
+
+.grande .degrau-1 .medalha {
+    width: 5.6vw;
+    height: 5.6vw;
+    font-size: 2.7vw;
+}
+
+/* ---------- Entrada: os degraus sobem e os nomes aparecem ---------- */
+.animado .podio-bloco {
+    transform-origin: bottom;
+    animation: podio-subir 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.animado .medalha,
+.animado .podio-nome {
+    animation: podio-aparecer 0.5s ease-out both;
+}
+
+.animado .degrau-2 .podio-bloco { animation-delay: 0.15s; }
+.animado .degrau-3 .podio-bloco { animation-delay: 0.3s; }
+.animado .degrau-1 .medalha,
+.animado .degrau-1 .podio-nome { animation-delay: 0.6s; }
+.animado .degrau-2 .medalha,
+.animado .degrau-2 .podio-nome { animation-delay: 0.45s; }
+.animado .degrau-3 .medalha,
+.animado .degrau-3 .podio-nome { animation-delay: 0.75s; }
+
+@keyframes podio-subir {
+    from {
+        transform: scaleY(0);
+    }
+    to {
+        transform: scaleY(1);
+    }
+}
+
+@keyframes podio-aparecer {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animado .podio-bloco,
+    .animado .medalha,
+    .animado .podio-nome {
+        animation: none;
+    }
+}
+
+/* ---------- Divisões: um pódio para Ouro, Prata e Bronze ---------- */
+.podios {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 1.2rem 1rem;
+}
+
+.podio-divisao-titulo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    font-size: 1.15rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--noite);
+}
+
+.podio-divisao-titulo .medalha {
+    width: 1.8rem;
+    height: 1.8rem;
+    font-size: 0.85rem;
+}
+
+.podios.escuro .podio-divisao-titulo {
+    color: #fff;
+}
+
+/* Telão: os pódios lado a lado, menores para caber todos */
+.podios.grande {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2.5vw;
+}
+
+.podios.grande.qtd-2 {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.podios.grande .podio-divisao-titulo {
+    font-size: 2.3vw;
+    margin-bottom: 1vh;
+}
+
+.podios.grande .podio-divisao-titulo .medalha {
+    width: 3vw;
+    height: 3vw;
+    font-size: 1.4vw;
+}
+
+.podios.grande .podio-nome {
+    font-size: 1.35vw;
+}
+
+.podios.grande .degrau-1 .podio-nome {
+    font-size: 1.6vw;
+}
+
+.podios.grande .podio-bloco {
+    font-size: 2.8vw;
+}
+
+.podios.grande .degrau-1 .podio-bloco { height: 17vh; }
+.podios.grande .degrau-2 .podio-bloco { height: 12vh; }
+.podios.grande .degrau-3 .podio-bloco { height: 8vh; }

@@ -1,0 +1,28 @@
+@* Título da página + uma frase dizendo para que ela serve + botões opcionais *@
+<header class="pagina-cabecalho">
+    @if (!string.IsNullOrEmpty(VoltarLink))
+    {
+        <a class="pagina-voltar" href="@VoltarLink"><i class="bi bi-arrow-left"></i> @VoltarTexto</a>
+    }
+    <div class="pagina-titulo-linha">
+        <h1>@Titulo</h1>
+        @if (Acoes is not null)
+        {
+            <div class="d-flex gap-2 flex-wrap">@Acoes</div>
+        }
+    </div>
+    @if (!string.IsNullOrEmpty(Descricao))
+    {
+        <p class="pagina-descricao">@Descricao</p>
+    }
+    @ChildContent
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Titulo { get; set; } = string.Empty;
+    [Parameter] public string? Descricao { get; set; }
+    [Parameter] public string? VoltarLink { get; set; }
+    [Parameter] public string VoltarTexto { get; set; } = "Voltar";
+    [Parameter] public RenderFragment? Acoes { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

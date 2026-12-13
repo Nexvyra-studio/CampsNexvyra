@@ -1,0 +1,11 @@
+@* Explicação curta ao lado de algo que pode gerar dúvida *@
+<div class="dica @Classe">
+    <i class="bi @Icone"></i>
+    <div>@ChildContent</div>
+</div>
+
+@code {
+    [Parameter] public string Icone { get; set; } = "bi-info-circle";
+    [Parameter] public string? Classe { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,36 @@
+.fundo {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    padding-top: calc(1rem + env(safe-area-inset-top));
+    background:
+        linear-gradient(90deg, transparent calc(50% - 1px), rgba(255, 255, 255, 0.06) calc(50% - 1px), rgba(255, 255, 255, 0.06) calc(50% + 1px), transparent calc(50% + 1px)),
+        var(--azul-quadra);
+}
+
+.cartao {
+    width: 100%;
+    max-width: 440px;
+    background: #fff;
+    border-radius: 1.1rem;
+    padding: 1.75rem 1.4rem;
+    border-top: 6px solid var(--amarelo);
+}
+
+.marca {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    font-family: var(--fonte-titulo);
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--azul-quadra);
+    margin-bottom: 1.25rem;
+}
+
+.marca img {
+    border-radius: 8px;
+}

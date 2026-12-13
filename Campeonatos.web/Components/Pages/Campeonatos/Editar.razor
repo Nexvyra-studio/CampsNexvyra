@@ -1,0 +1,460 @@
+@page "/campeonatos/{Codigo:int}/editar"
+@rendermode InteractiveServer
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject UsuarioAtual UsuarioAtual
+@inject NavigationManager Navegacao
+@inject MunicipioService Municipios
+
+<PageTitle>Editar campeonato</PageTitle>
+
+@if (carregando)
+{
+    <p>Carregando...</p>
+}
+else if (campeonato is null)
+{
+    <div class="alert alert-warning">Campeonato não encontrado.</div>
+    <a class="btn btn-outline-secondary" href="campeonatos">Voltar para meus campeonatos</a>
+}
+else
+{
+    <CabecalhoPagina Titulo="Editar campeonato" VoltarLink="@($"campeonatos/{Codigo}")" VoltarTexto="@campeonato.Nome" />
+
+    @if (erro is not null)
+    {
+        <div class="alert alert-danger aviso-acao"><i class="bi bi-exclamation-triangle"></i> @erro</div>
+    }
+
+    <EditForm Model="formulario" OnValidSubmit="SalvarAsync" class="formulario-etapas" id="form-editar">
+        <DataAnnotationsValidator />
+
+        @* ---------- 1. Sobre ---------- *@
+        <section class="card mb-3">
+            <div class="card-body">
+                <h2 class="secao-titulo"><span class="numero-secao">1</span> Sobre o campeonato</h2>
+
+                <div class="mb-3">
+                    <label class="form-label" for="nome">Nome</label>
+                    <InputText id="nome" class="form-control" @bind-Value="formulario.Nome" />
+                    <ValidationMessage For="() => formulario.Nome" />
+                    <div class="form-text">O link do campeonato continua o mesmo.</div>
+                </div>
+
+                <label class="form-label">Modalidade</label>
+                <InputRadioGroup @bind-Value="formulario.Modalidade">
+                    <div class="opcoes-modalidade">
+                        <label class="opcao @(formulario.Modalidade == Modalidade.Areia ? "marcada" : "")">
+                            <InputRadio Value="Modalidade.Areia" class="visually-hidden" />
+                            <i class="bi bi-sun"></i>
+                            <span>Areia</span>
+                        </label>
+                        <label class="opcao @(formulario.Modalidade == Modalidade.Quadra ? "marcada" : "")">
+                            <InputRadio Value="Modalidade.Quadra" class="visually-hidden" />
+                            <i class="bi bi-building"></i>
+                            <span>Quadra</span>
+                        </label>
+                    </div>
+                </InputRadioGroup>
+            </div>
+        </section>
+
+        @* ---------- 2. Local ---------- *@
+        <section class="card mb-3">
+            <div class="card-body">
+                <h2 class="secao-titulo"><span class="numero-secao">2</span> Onde vai ser</h2>
+                <SeletorCidade @bind-Uf="formulario.Uf" @bind-Cidade="formulario.Cidade" />
+                <div class="mb-1 mt-2">
+                    <label class="form-label" for="local">Local <span class="text-muted">(opcional)</span></label>
+                    <InputText id="local" class="form-control" maxlength="150" placeholder="Ex.: Arena Beira-Mar, quadras 1 e 2" @bind-Value="formulario.Local" />
+                    <ValidationMessage For="() => formulario.Local" />
+                </div>
+            </div>
+        </section>
+
+        @* ---------- 3. Datas ---------- *@
+        <section class="card mb-3">
+            <div class="card-body">
+                <h2 class="secao-titulo"><span class="numero-secao">3</span> Datas</h2>
+                <div class="row">
+                    <div class="col-12 col-sm-6 mb-3">
+                        <label class="form-label" for="data">Dia do campeonato</label>
+                        <InputDate id="data" class="form-control" @bind-Value="formulario.DataCampeonato" />
+                    </div>
+                    <div class="col-12 col-sm-6 mb-3">
+                        <label class="form-label" for="limite">Inscrições até</label>
+                        <InputDate id="limite" class="form-control" @bind-Value="formulario.DataLimiteInscricao" />
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        @* ---------- 4. Formato ---------- *@
+        <section class="card mb-3">
+            <div class="card-body">
+                <h2 class="secao-titulo"><span class="numero-secao">4</span> Formato das chaves</h2>
+                @if (FormatoLiberado)
+                {
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label class="form-label" for="porchave">Duplas por chave</label>
+                            <InputNumber id="porchave" class="form-control" inputmode="numeric" @bind-Value="formulario.DuplasPorChave" />
+                            <ValidationMessage For="() => formulario.DuplasPorChave" />
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label class="form-label" for="classificados">Classificam por chave</label>
+                            <InputNumber id="classificados" class="form-control" inputmode="numeric" @bind-Value="formulario.ClassificadosPorChave" />
+                            <ValidationMessage For="() => formulario.ClassificadosPorChave" />
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="travado">
+                        <i class="bi bi-lock-fill"></i>
+                        <span><strong>@campeonato.DuplasPorChave</strong> duplas por chave · <strong>@campeonato.ClassificadosPorChave</strong> classificam</span>
+                    </div>
+                    <div class="form-text">As chaves já foram montadas. Para mudar, refaça o sorteio em <a href="campeonatos/@Codigo/chaves">Chaves e jogos</a>.</div>
+                }
+            </div>
+        </section>
+
+        @* ---------- 5. Premiação ---------- *@
+        <section class="card mb-3" id="premiacao">
+            <div class="card-body">
+                <h2 class="secao-titulo"><span class="numero-secao">5</span> Premiação</h2>
+                <EscolhaPremiacao MostrarDivisoes="true" @bind-Divisoes="formulario.Divisoes"
+                                  DivisoesTravadas="@(FormatoLiberado ? null : "Os pódios ficam como estão depois de montar as chaves.")"
+                                  @bind-Lugares="formulario.LugaresPremiados" @bind-DisputaTerceiro="formulario.DisputaTerceiro"
+                                  TemSemifinal="@TemSemifinal"
+                                  MaximoLugares="@(chavesMontadas ? PremiacaoRegras.Maximo(totalDuplas) : 3)"
+                                  Sugestao="@(totalDuplas >= 2 ? (int?)PremiacaoRegras.Sugerir(totalDuplas) : null)"
+                                  TerceiroTravado="@TerceiroTravado" />
+
+                @if (VaiReabrir)
+                {
+                    <div class="alert alert-warning small mt-3 mb-0">
+                        <i class="bi bi-arrow-repeat"></i> O campeonato volta para <strong>Em andamento</strong> para jogar a disputa do 3º lugar.
+                    </div>
+                }
+                else if (!chavesMontadas)
+                {
+                    <div class="form-text mt-2"><i class="bi bi-lightbulb"></i> Na montagem das chaves o sistema sugere</div>
+                }
+            </div>
+        </section>
+
+        @* ---------- 6. Regras dos jogos (depois de montar as chaves) ---------- *@
+        @if (formulario.Regras.Any())
+        {
+            <section class="card mb-3" id="regras-jogos">
+                <div class="card-body">
+                    <h2 class="secao-titulo"><span class="numero-secao">6</span> Regras dos jogos</h2>
+
+                    @for (var i = 0; i < formulario.Regras.Count; i++)
+                    {
+                        var regra = formulario.Regras[i];
+                        var id = $"regra-{i}";
+                        <div class="regra @(regra.Bloqueada ? "bloqueada" : "")">
+                            <div class="regra-nome">
+                                <span>@regra.Nome</span>
+                                @if (regra.Bloqueada)
+                                {
+                                    <span class="regra-trava"><i class="bi bi-lock-fill"></i> já começou</span>
+                                }
+                            </div>
+                            <div class="row g-2 align-items-center">
+                                <div class="col-6 col-md-4">
+                                    <label class="form-label small mb-1" for="@($"{id}-pontos")">Pontos por set</label>
+                                    <select id="@($"{id}-pontos")" class="form-select" @bind="regra.PontosPorSet" disabled="@regra.Bloqueada">
+                                        <option value="21">21</option>
+                                        <option value="18">18</option>
+                                        <option value="15">15</option>
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <label class="form-label small mb-1" for="@($"{id}-sets")">Sets</label>
+                                    <select id="@($"{id}-sets")" class="form-select" @bind="regra.MelhorDe" disabled="@regra.Bloqueada">
+                                        <option value="1">1 set</option>
+                                        <option value="3">Melhor de 3</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="form-check mt-md-4">
+                                        <input type="checkbox" class="form-check-input" id="@($"{id}-vantagem")" @bind="regra.DiferencaMinima" disabled="@regra.Bloqueada" />
+                                        <label class="form-check-label" for="@($"{id}-vantagem")">Vantagem de 2 pontos</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+
+        <div class="d-grid gap-2 d-lg-flex">
+            <button type="submit" class="btn btn-primary btn-lg" disabled="@salvando">
+                @if (salvando)
+                {
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <span>Salvando...</span>
+                }
+                else
+                {
+                    <i class="bi bi-check2-circle"></i> <span>Salvar alterações</span>
+                }
+            </button>
+            <a class="btn btn-outline-secondary btn-lg" href="campeonatos/@Codigo">Cancelar</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int Codigo { get; set; }
+
+    private Campeonato? campeonato;
+    private EdicaoCampeonatoFormulario formulario = new();
+    private bool carregando = true;
+    private bool salvando;
+    private string? erro;
+
+    private int totalDuplas;
+    private bool chavesMontadas;
+    private int fasesEliminatorias;
+    private bool temFaseTerceiro;
+    private bool terceiroComecou;
+
+    // Já tinha cidade: não pode ficar sem (na criação ela é obrigatória e é o que coloca
+    // o campeonato em "Campeonatos por perto"). Só os antigos, criados sem cidade, podem continuar sem.
+    private bool tinhaCidade;
+
+    // Duplas por chave e classificados só mudam antes de montar as chaves
+    private bool FormatoLiberado =>
+        !chavesMontadas && campeonato!.Status is not (StatusCampeonato.EmAndamento or StatusCampeonato.Encerrado);
+
+    // null = ainda não se sabe (chaves não montadas)
+    private bool? TemSemifinal => chavesMontadas ? fasesEliminatorias >= 2 : null;
+
+    // O jogo pelo 3º lugar já começou: ainda dá para premiar menos lugares, mas o 3º sai desse jogo
+    private string? TerceiroTravado =>
+        terceiroComecou ? "O jogo pelo 3º lugar já começou: o 3º lugar sai dele." : null;
+
+    // Pediu jogo pelo 3º lugar depois do fim: o campeonato volta para jogar essa disputa
+    private bool VaiReabrir =>
+        campeonato!.Status == StatusCampeonato.Encerrado && !temFaseTerceiro &&
+        PremiacaoRegras.PrecisaDisputaTerceiro(formulario.LugaresPremiados, formulario.DisputaTerceiro, fasesEliminatorias);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        carregando = true;
+        var organizadorCodigo = await UsuarioAtual.ObterCodigoAsync();
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        // Só encontra se o campeonato for do professor logado
+        campeonato = await db.Campeonatos.AsNoTracking()
+            .Where(OrganizacaoService.QuemOrganiza(organizadorCodigo))
+            .FirstOrDefaultAsync(c => c.Codigo == Codigo);
+
+        if (campeonato is null)
+        {
+            carregando = false;
+            return;
+        }
+
+        totalDuplas = await db.Duplas.CountAsync(d => d.CampeonatoCodigo == Codigo);
+
+        var fases = await db.Fases.AsNoTracking()
+            .Where(f => f.CampeonatoCodigo == Codigo)
+            .OrderBy(f => f.Ordem)
+            .ToListAsync();
+
+        // Fases com algum jogo começado ou terminado: as regras delas não mudam mais
+        var comecadas = await db.Partidas
+            .Where(p => p.Fase.CampeonatoCodigo == Codigo && p.Status != StatusPartida.Aguardando)
+            .Select(p => p.FaseCodigo)
+            .Distinct()
+            .ToListAsync();
+
+        chavesMontadas = fases.Any();
+        fasesEliminatorias = fases.Count(f => f.Tipo == TipoFase.Eliminatoria);
+        temFaseTerceiro = fases.Any(f => f.Tipo == TipoFase.TerceiroLugar);
+        terceiroComecou = fases.Any(f => f.Tipo == TipoFase.TerceiroLugar && comecadas.Contains(f.Codigo));
+
+        var atual = campeonato;
+        var encerrado = atual.Status == StatusCampeonato.Encerrado;
+        tinhaCidade = !string.IsNullOrEmpty(atual.Cidade);
+
+        // Formato travado não é salvo; só fica dentro dos limites para a validação não barrar o envio
+        var formatoLiberado = FormatoLiberado;
+
+        formulario = new EdicaoCampeonatoFormulario
+        {
+            Nome = atual.Nome,
+            Modalidade = atual.Modalidade,
+            Uf = atual.Uf,
+            Cidade = atual.Cidade,
+            Local = atual.Local,
+            DataCampeonato = atual.DataCampeonato,
+            DataLimiteInscricao = atual.DataLimiteInscricao,
+            DuplasPorChave = formatoLiberado ? atual.DuplasPorChave : Math.Clamp(atual.DuplasPorChave, 3, 10),
+            ClassificadosPorChave = formatoLiberado ? atual.ClassificadosPorChave : Math.Clamp(atual.ClassificadosPorChave, 1, 10),
+            LugaresPremiados = Math.Clamp(atual.LugaresPremiados, 1, 3),
+            DisputaTerceiro = atual.DisputaTerceiro,
+            Divisoes = Math.Clamp(atual.Divisoes, 1, 3),
+            Regras = fases.Select(f => new RegraFaseFormulario
+            {
+                FaseCodigo = f.Codigo,
+                Nome = f.Nome,
+                PontosPorSet = f.PontosPorSet,
+                MelhorDe = f.MelhorDe,
+                DiferencaMinima = f.DiferencaMinima,
+                Bloqueada = comecadas.Contains(f.Codigo) || encerrado
+            }).ToList()
+        };
+
+        carregando = false;
+    }
+
+    private async Task SalvarAsync()
+    {
+        erro = null;
+
+        if (FormatoLiberado && formulario.ClassificadosPorChave >= formulario.DuplasPorChave)
+        {
+            erro = "O número de classificados precisa ser menor que o número de duplas por chave.";
+            return;
+        }
+
+        if (formulario.DataLimiteInscricao is { } limite && formulario.DataCampeonato is { } dia && limite > dia)
+        {
+            erro = "As inscrições precisam terminar antes ou no dia do campeonato.";
+            return;
+        }
+
+        var prazoMudou = formulario.DataLimiteInscricao != campeonato!.DataLimiteInscricao;
+        if (prazoMudou && formulario.DataLimiteInscricao < Relogio.Hoje &&
+            campeonato.Status is StatusCampeonato.Rascunho or StatusCampeonato.Inscricoes)
+        {
+            erro = "A data limite de inscrição não pode estar no passado.";
+            return;
+        }
+
+        if (chavesMontadas && formulario.LugaresPremiados > PremiacaoRegras.Maximo(totalDuplas))
+        {
+            erro = $"Com {totalDuplas} duplas, dá para premiar no máximo {PremiacaoRegras.Maximo(totalDuplas)} lugares.";
+            return;
+        }
+
+        // Cidade: uma cidade da lista. Em branco só nos campeonatos antigos que nunca tiveram cidade.
+        Municipio? municipio = null;
+        if (tinhaCidade || !string.IsNullOrEmpty(formulario.Uf) || !string.IsNullOrEmpty(formulario.Cidade))
+        {
+            municipio = Municipios.Encontrar(formulario.Uf, formulario.Cidade);
+            if (municipio is null)
+            {
+                erro = tinhaCidade
+                    ? "Escolha o estado e a cidade do campeonato."
+                    : "Escolha o estado e a cidade (ou deixe os dois em branco).";
+                return;
+            }
+        }
+
+        var organizadorCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (organizadorCodigo is null)
+        {
+            erro = "Sua sessão expirou. Entre de novo para salvar.";
+            return;
+        }
+
+        salvando = true;
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            await using var transacao = await db.Database.BeginTransactionAsync();
+
+            // Só altera se o campeonato for do professor logado
+            var registro = await db.Campeonatos
+                .Where(OrganizacaoService.QuemOrganiza(organizadorCodigo))
+                .FirstOrDefaultAsync(c => c.Codigo == Codigo);
+            if (registro is null)
+            {
+                erro = "Campeonato não encontrado.";
+                return;
+            }
+
+            registro.Nome = formulario.Nome.Trim();
+            registro.Modalidade = formulario.Modalidade;
+            registro.DataCampeonato = formulario.DataCampeonato;
+            registro.DataLimiteInscricao = formulario.DataLimiteInscricao;
+            registro.Local = TextoLocal.Limpar(formulario.Local);
+            registro.Uf = municipio?.Uf;
+            registro.Cidade = municipio?.Nome;
+            registro.Latitude = municipio is null ? null : (decimal)municipio.Latitude;
+            registro.Longitude = municipio is null ? null : (decimal)municipio.Longitude;
+
+            // Formato: confere de novo no banco se as chaves ainda não foram montadas
+            var temChaves = await db.Chaves.AnyAsync(c => c.CampeonatoCodigo == Codigo);
+            if (!temChaves && registro.Status is not (StatusCampeonato.EmAndamento or StatusCampeonato.Encerrado))
+            {
+                registro.DuplasPorChave = formulario.DuplasPorChave;
+                registro.ClassificadosPorChave = formulario.ClassificadosPorChave;
+                registro.Divisoes = Math.Clamp(formulario.Divisoes, 1, 3);
+            }
+
+            // Com mais de um pódio, todos vão até o 3º lugar
+            registro.LugaresPremiados = registro.Divisoes > 1 ? 3 : Math.Clamp(formulario.LugaresPremiados, 1, 3);
+            registro.DisputaTerceiro = formulario.DisputaTerceiro;
+            await db.SaveChangesAsync();
+
+            // Cria ou tira a disputa do 3º lugar conforme a nova premiação
+            var erroPremiacao = await MataMataService.AjustarDisputaTerceiroAsync(db, registro);
+            if (erroPremiacao is not null)
+            {
+                erro = erroPremiacao; // sem Commit: nada do que foi feito acima fica gravado
+                return;
+            }
+
+            // Regras: só das fases que ainda não começaram (confere de novo no banco)
+            if (formulario.Regras.Any())
+            {
+                var codigos = formulario.Regras.Select(r => r.FaseCodigo).ToList();
+                var fases = await db.Fases
+                    .Where(f => f.CampeonatoCodigo == Codigo && codigos.Contains(f.Codigo))
+                    .ToListAsync();
+                var comecadas = await db.Partidas
+                    .Where(p => codigos.Contains(p.FaseCodigo) && p.Status != StatusPartida.Aguardando)
+                    .Select(p => p.FaseCodigo)
+                    .Distinct()
+                    .ToListAsync();
+
+                foreach (var regra in formulario.Regras)
+                {
+                    var fase = fases.FirstOrDefault(f => f.Codigo == regra.FaseCodigo);
+                    if (fase is null || comecadas.Contains(fase.Codigo) || registro.Status == StatusCampeonato.Encerrado)
+                        continue;
+
+                    fase.PontosPorSet = regra.PontosPorSet;
+                    fase.MelhorDe = regra.MelhorDe;
+                    fase.DiferencaMinima = regra.DiferencaMinima;
+                }
+                await db.SaveChangesAsync();
+            }
+
+            await transacao.CommitAsync();
+
+            // Se a premiação mudou o mata-mata: cria o jogo do 3º lugar (ou encerra o campeonato)
+            // e coloca jogo nas quadras livres
+            await MataMataService.AvancarAsync(db, Codigo);
+            await JogoService.PreencherQuadrasAsync(db, Codigo);
+
+            Navegacao.NavigateTo($"campeonatos/{Codigo}?salvo=true");
+        }
+        catch (Exception ex)
+        {
+            erro = $"Não foi possível salvar: {ex.Message}";
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+}

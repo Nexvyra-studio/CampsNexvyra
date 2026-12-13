@@ -1,0 +1,30 @@
+# ===== O que NUNCA vai para o GitHub =====
+
+# Visual Studio / .NET (gerado na compilação)
+.vs/
+.vscode/
+bin/
+obj/
+publish/
+*.user
+*.suo
+*.rsuser
+
+# Banco: backups e arquivos de dados
+*.bak
+*.mdf
+*.ldf
+
+# Segredos e certificados
+.env
+*.pfx
+*.pem
+*.key
+secrets.json
+appsettings.*.local.json
+cloudflared/
+*.cloudflared.json
+
+# Windows
+Thumbs.db
+desktop.ini

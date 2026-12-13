@@ -1,0 +1,10 @@
+@* A pasta se chama "Campeonatos", igual ao início do namespace do projeto
+   (Campeonatos.web). Sem esta linha o compilador se confunde e não acha
+   Campeonatos.web.Data, Campeonatos.web.Models etc.
+   Todas as páginas desta pasta passam a usar o namespace abaixo. *@
+@namespace Campeonatos.web.Components.Pages.CampeonatosPaginas
+
+@* Todas as páginas desta pasta exigem login. Cada página só mostra campeonatos
+   que o usuário logado organiza: criou (OrganizadorCodigo) ou aceitou o convite
+   para ajudar (tabela Coorganizador) — filtro OrganizacaoService.QuemOrganiza. *@
+@attribute [Authorize]

@@ -1,0 +1,703 @@
+/* ===================== Cabeçalho ===================== */
+.camp-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1.25rem;
+    padding: 1.1rem 1.4rem 1.3rem;
+    margin-bottom: 1rem;
+    color: #fff;
+    background:
+        radial-gradient(ellipse 70% 90% at 100% 0%, rgba(255, 200, 61, 0.22), transparent 60%),
+        linear-gradient(135deg, #0B3D91 0%, #0A1A3A 100%);
+    box-shadow: 0 12px 30px rgba(11, 61, 145, 0.25);
+}
+
+.camp-hero::after {
+    content: "";
+    position: absolute;
+    right: -40px;
+    bottom: -60px;
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    border: 18px solid rgba(255, 255, 255, 0.05);
+    pointer-events: none;
+}
+
+/* Linha de cima do cabeçalho: voltar à esquerda, editar à direita */
+.camp-topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.4rem;
+}
+
+.camp-topo .camp-voltar {
+    margin-bottom: 0;
+}
+
+.camp-editar {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: #fff;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.9rem;
+    padding: 0.3rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.08);
+    position: relative;
+    z-index: 1;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.camp-editar:hover {
+    color: var(--noite);
+    background: var(--amarelo);
+    border-color: var(--amarelo);
+}
+
+.camp-voltar {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: rgba(255, 255, 255, 0.7);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.9rem;
+    margin-bottom: 0.4rem;
+}
+
+.camp-voltar:hover {
+    color: #fff;
+}
+
+.camp-hero-linha {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.camp-nome {
+    color: #fff;
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    margin: 0;
+    line-height: 1.02;
+}
+
+.camp-status {
+    font-weight: 700;
+    font-size: 0.9rem;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12);
+}
+
+.camp-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.8rem;
+}
+
+.camp-meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+/* ===================== Números ===================== */
+.kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.kpi {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: #fff;
+    border-radius: 1rem;
+    padding: 0.8rem 0.9rem;
+    box-shadow: 0 1px 2px rgba(10, 26, 58, 0.05), 0 6px 18px rgba(11, 61, 145, 0.06);
+    transition: transform 0.15s;
+}
+
+.kpi:hover {
+    transform: translateY(-2px);
+}
+
+.kpi.alerta {
+    box-shadow: inset 0 0 0 2px #f6b26b, 0 6px 18px rgba(224, 118, 27, 0.12);
+}
+
+.kpi-icone {
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 0.8rem;
+    display: grid;
+    place-items: center;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+}
+
+.kpi-icone.azul { background: #e6effd; color: #2F7BEA; }
+.kpi-icone.verde { background: #e3f5ec; color: #1A9E6A; }
+.kpi-icone.laranja { background: #fdeedd; color: #E0761B; }
+.kpi-icone.roxo { background: #efe7f7; color: #8E44AD; }
+
+.kpi-valor {
+    font-size: 1.7rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--noite);
+}
+
+.kpi-rotulo {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--texto-suave);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+@media (max-width: 767.98px) {
+    .kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* ===================== Grade =====================
+   Celular: duplas, participantes, lateral (uma coluna).
+   Computador: duplas | lateral em cima, participantes na largura toda embaixo. */
+.camp-grade {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "duplas" "participantes" "lateral";
+    gap: 1rem;
+    align-items: start;
+}
+
+.camp-grade.sem-duplas {
+    grid-template-areas: "participantes" "lateral";
+}
+
+.area-duplas { grid-area: duplas; }
+.area-participantes { grid-area: participantes; }
+.camp-lateral { grid-area: lateral; }
+
+@media (min-width: 992px) {
+    .camp-grade {
+        grid-template-columns: minmax(0, 1fr) 360px;
+        grid-template-areas:
+            "duplas lateral"
+            "participantes participantes";
+    }
+
+    .camp-grade.sem-duplas {
+        grid-template-areas: "participantes lateral";
+    }
+
+    /* Duplas ocupa a altura da coluna ao lado (sem buraco embaixo) */
+    .area-duplas {
+        align-self: stretch;
+        display: flex;
+        flex-direction: column;
+    }
+}
+
+.camp-lateral {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+}
+
+/* Componentes da lateral (local, juízes) sem margem extra entre si */
+.camp-lateral ::deep .card {
+    margin-bottom: 0 !important;
+}
+
+.painel {
+    padding: 1.1rem 1.2rem;
+    min-width: 0;
+    scroll-margin-top: 4.5rem;
+}
+
+.painel-topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.9rem;
+}
+
+.subtitulo {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 700;
+    color: var(--noite);
+    margin-bottom: 0.55rem;
+}
+
+.subtitulo .bi {
+    color: #E0761B;
+}
+
+.vazio-mini {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    color: var(--texto-suave);
+    background: var(--gelo);
+    border: 1px dashed var(--linha);
+    border-radius: 0.8rem;
+    padding: 1.1rem;
+    font-weight: 500;
+}
+
+/* ===================== Duplas ===================== */
+.duplas-grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 0.45rem;
+}
+
+.dupla-card {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.45rem 0.55rem;
+    border-radius: 0.8rem;
+    background: var(--gelo);
+    border: 1px solid transparent;
+    transition: border-color 0.15s, background 0.15s;
+    min-width: 0;
+}
+
+.dupla-card:hover {
+    background: #fff;
+    border-color: var(--linha);
+}
+
+.dupla-card.confirmando {
+    border-color: #f2b8b8;
+    background: #fdf3f3;
+}
+
+.dupla-avatares {
+    display: flex;
+    flex-shrink: 0;
+}
+
+.dupla-avatares ::deep .avatar + .avatar {
+    margin-left: -0.3rem;
+}
+
+.dupla-nomes {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    font-weight: 600;
+    font-size: 0.92rem;
+    line-height: 1.2;
+}
+
+.dupla-nomes span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sem-dupla-caixa {
+    margin-top: 1rem;
+    padding: 0.8rem;
+    border-radius: 0.9rem;
+    background: #fffaf3;
+    border: 1px solid #fbe3c4;
+}
+
+.chips-pessoas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.chip-pessoa {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: #fff;
+    border: 1px solid #fbd9b0;
+    color: #7a4100;
+    border-radius: 999px;
+    padding: 0.15rem 0.65rem 0.15rem 0.2rem;
+    font-weight: 600;
+    font-size: 0.85rem;
+    max-width: 100%;
+}
+
+.chip-mais {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border: 0;
+    border-radius: 999px;
+    padding: 0.2rem 0.75rem;
+    background: #E0761B;
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+.chip-mais:hover {
+    background: #c4630f;
+}
+
+.formar-manual {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 0.7rem;
+}
+
+@media (max-width: 575.98px) {
+    .formar-manual {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .formar-manual .bi-plus-lg {
+        display: none;
+    }
+}
+
+/* ===================== Participantes ===================== */
+.busca {
+    position: relative;
+}
+
+.busca .bi {
+    position: absolute;
+    left: 0.65rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--texto-suave);
+    font-size: 0.85rem;
+    pointer-events: none;
+}
+
+.busca input {
+    padding-left: 1.9rem;
+    width: 170px;
+    border-radius: 999px;
+}
+
+.form-novo {
+    background: var(--gelo);
+    border-radius: 0.9rem;
+    padding: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+/* Barra de busca + filtros */
+.filtros {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.8rem;
+}
+
+.busca-larga {
+    flex: 1 1 220px;
+    max-width: 340px;
+}
+
+.busca-larga input {
+    width: 100%;
+}
+
+.segmentos {
+    display: inline-flex;
+    background: var(--gelo);
+    border-radius: 999px;
+    padding: 0.2rem;
+    gap: 0.15rem;
+}
+
+.segmento {
+    border: 0;
+    background: transparent;
+    border-radius: 999px;
+    padding: 0.3rem 0.75rem;
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: var(--texto-suave);
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s;
+}
+
+.segmento span {
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    margin-left: 0.15rem;
+    opacity: 0.75;
+}
+
+.segmento:hover {
+    color: var(--azul-quadra);
+}
+
+.segmento.ativo {
+    background: #fff;
+    color: var(--azul-quadra);
+    box-shadow: 0 1px 4px rgba(10, 26, 58, 0.12);
+}
+
+.filtros-fim {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-left: auto;
+}
+
+.por-pagina {
+    width: auto;
+    min-width: 4.5rem;
+    border-radius: 0.7rem;
+}
+
+/* Cartões compactos: 4 por linha no computador, 1 no celular */
+.pessoas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+    gap: 0.45rem;
+}
+
+.pessoa {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.45rem 0.5rem;
+    border-radius: 0.8rem;
+    background: var(--gelo);
+    border: 1px solid transparent;
+    min-width: 0;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.pessoa:hover {
+    background: #fff;
+    border-color: var(--linha);
+}
+
+.pessoa.confirmando {
+    border-color: #f2b8b8;
+    background: #fdf3f3;
+}
+
+.pessoa-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.pessoa-nome {
+    font-weight: 700;
+    color: var(--noite);
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    line-height: 1.2;
+    min-width: 0;
+}
+
+.pessoa-nome span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pessoa-nome .conta {
+    color: var(--azul-ceu);
+    font-size: 0.8rem;
+    flex-shrink: 0;
+}
+
+.pessoa-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    color: var(--texto-suave);
+    margin-top: 0.1rem;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.tag-dupla,
+.tag-sem-dupla {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-weight: 600;
+    font-size: 0.75rem;
+    padding: 0.02rem 0.45rem;
+    border-radius: 999px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tag-dupla {
+    background: #e3f5ec;
+    color: #0f6b47;
+}
+
+.tag-sem-dupla {
+    background: #fdeedd;
+    color: #9a4d0b;
+}
+
+.pessoa-acoes {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+}
+
+@media (max-width: 575.98px) {
+    /* Celular: busca + ordem + quantidade numa linha, filtros embaixo */
+    .busca-larga {
+        max-width: none;
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .segmentos {
+        order: 3;
+        flex: 1 1 100%;
+    }
+
+    .segmento {
+        flex: 1;
+        padding: 0.35rem 0.4rem;
+        font-size: 0.82rem;
+    }
+
+    .filtros-fim {
+        margin-left: 0;
+    }
+}
+
+/* ===================== Inscrições (lateral) ===================== */
+.prazo-linha {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--gelo);
+    border-radius: 0.8rem;
+    padding: 0.5rem 0.5rem 0.5rem 0.8rem;
+    margin-bottom: 0.9rem;
+}
+
+.prazo-linha span {
+    color: var(--texto-suave);
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.prazo-linha strong {
+    margin-left: auto;
+    color: var(--noite);
+}
+
+/* Status "Encerrado" é escuro: no cabeçalho escuro vira branco */
+.camp-status.status-encerrado {
+    background: #fff;
+    color: var(--noite);
+}
+
+/* Trilha de etapas dentro de um cartão branco */
+.etapas-caixa {
+    background: #fff;
+    border-radius: 1.1rem;
+    padding: 1rem 0.75rem 0.6rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 1px 2px rgba(10, 26, 58, 0.05), 0 8px 24px rgba(11, 61, 145, 0.06);
+}
+
+.etapas-caixa ::deep .etapas {
+    margin: 0;
+}
+
+/* Entrada suave dos blocos ao abrir a página */
+.camp-hero,
+.etapas-caixa,
+.kpi,
+.painel {
+    animation: surgir 0.35s ease-out backwards;
+}
+
+.kpi:nth-child(2) { animation-delay: 0.04s; }
+.kpi:nth-child(3) { animation-delay: 0.08s; }
+.kpi:nth-child(4) { animation-delay: 0.12s; }
+
+@keyframes surgir {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .camp-hero,
+    .etapas-caixa,
+    .kpi,
+    .painel {
+        animation: none;
+    }
+}
+
+/* Tamanho das bolinhas nas listas compactas */
+.dupla-avatares ::deep .avatar {
+    width: 1.95rem;
+    height: 1.95rem;
+    font-size: 0.78rem;
+}
+
+.dupla-avatares ::deep .avatar-longo {
+    font-size: 0.66rem;
+}
+
+.pessoa ::deep .avatar {
+    width: 2.2rem;
+    height: 2.2rem;
+    font-size: 0.9rem;
+}
+
+.pessoa ::deep .avatar-longo {
+    font-size: 0.75rem;
+}

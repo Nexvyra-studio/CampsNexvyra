@@ -1,0 +1,75 @@
+@inject JogoService JogoServico
+@inject ArbitroService Arbitros
+@inject UsuarioAtual UsuarioAtual
+
+@* No começo de cada fase do mata-mata: continuar com quantas quadras?
+   Some quando alguém responde a fase, ou de vez quando fica 1 quadra só.
+   Usado nas páginas interativas do professor (campeonato e quadras). *@
+@if (pergunta is not null)
+{
+    <section class="card mb-3 border-warning pergunta-quadras">
+        <div class="card-body">
+            <h2 class="secao-titulo"><i class="bi bi-grid-3x3-gap"></i> @pergunta.NomeFase: quantas quadras?</h2>
+            <p class="small text-muted mb-3">
+                Começou a @pergunta.NomeFase.ToLowerInvariant(). Vai continuar com @pergunta.QuadrasAtivas quadras ou diminuir?
+                Com 1 quadra, todos os telões passam a mostrar o mesmo placar.
+            </p>
+
+            @if (erro is not null)
+            {
+                <div class="alert alert-danger aviso-acao"><i class="bi bi-exclamation-triangle"></i> @erro</div>
+            }
+
+            <div class="d-flex flex-wrap gap-2">
+                @for (var n = pergunta.QuadrasAtivas; n >= 1; n--)
+                {
+                    var quantidade = n;
+                    <button type="button" class="btn @(quantidade == pergunta.QuadrasAtivas ? "btn-outline-primary" : quantidade == 1 ? "btn-primary" : "btn-outline-primary")"
+                            disabled="@salvando" @onclick="() => ResponderAsync(quantidade)">
+                        @(quantidade == pergunta.QuadrasAtivas ? $"Continuar com {quantidade}" : quantidade == 1 ? "Só 1 quadra" : $"Usar {quantidade}")
+                    </button>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public int CampeonatoCodigo { get; set; }
+
+    // Avisa a página para recarregar as quadras depois da resposta
+    [Parameter] public EventCallback Respondida { get; set; }
+
+    private PerguntaQuadras? pergunta;
+    private string? erro;
+    private bool salvando;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        pergunta = await JogoServico.ObterPerguntaQuadrasAsync(CampeonatoCodigo);
+    }
+
+    private async Task ResponderAsync(int quantidade)
+    {
+        if (pergunta is null)
+            return;
+
+        // Confere de novo: quem foi tirado (da organização ou da lista de juízes) com a página aberta não responde
+        var usuarioCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (usuarioCodigo is null || !await Arbitros.PodeApitarAsync(CampeonatoCodigo, usuarioCodigo.Value))
+        {
+            erro = "Você não tem mais acesso a este campeonato.";
+            return;
+        }
+
+        salvando = true;
+        erro = await JogoServico.ResponderQuadrasAsync(CampeonatoCodigo, pergunta.FaseCodigo, quantidade);
+        salvando = false;
+
+        if (erro is null)
+        {
+            pergunta = await JogoServico.ObterPerguntaQuadrasAsync(CampeonatoCodigo);
+            await Respondida.InvokeAsync();
+        }
+    }
+}

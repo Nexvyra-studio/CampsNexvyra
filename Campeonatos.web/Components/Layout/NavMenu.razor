@@ -1,0 +1,43 @@
+@* Menu lateral: aparece só no computador *@
+<div class="sidebar-conteudo">
+    <a class="marca" href="">
+        <img src="favicon.svg" alt="" width="34" height="34" />
+        <span>Campeonatos</span>
+    </a>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+        <NavLink class="item" href="" Match="NavLinkMatch.All">
+            <i class="bi bi-house-door"></i> <span>Início</span>
+        </NavLink>
+        <NavLink class="item" href="perto" Match="NavLinkMatch.All">
+            <i class="bi bi-geo-alt"></i> <span>Campeonatos por perto</span>
+        </NavLink>
+        <NavLink class="item" href="inscricoes" Match="NavLinkMatch.All">
+            <i class="bi bi-ticket-perforated"></i> <span>Minhas inscrições</span>
+        </NavLink>
+        <NavLink class="item" href="campeonatos" Match="NavLinkMatch.All">
+            <i class="bi bi-trophy"></i> <span>Que organizo</span>
+        </NavLink>
+        <NavLink class="item item-destaque" href="campeonatos/novo">
+            <i class="bi bi-plus-lg"></i> <span>Novo campeonato</span>
+        </NavLink>
+    </nav>
+
+    <AuthorizeView>
+        <div class="sidebar-usuario">
+            <div class="avatar" aria-hidden="true">@Inicial(context.User.Identity?.Name)</div>
+            <div class="usuario-info">
+                <div class="nome">@context.User.Identity?.Name</div>
+                <form action="sair" method="post">
+                    <AntiforgeryToken />
+                    <button type="submit" class="botao-sair"><i class="bi bi-box-arrow-right"></i> Sair</button>
+                </form>
+            </div>
+        </div>
+    </AuthorizeView>
+</div>
+
+@code {
+    private static string Inicial(string? nome) =>
+        string.IsNullOrWhiteSpace(nome) ? "?" : nome.Trim()[0].ToString().ToUpperInvariant();
+}

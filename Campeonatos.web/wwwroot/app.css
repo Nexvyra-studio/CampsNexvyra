@@ -1,0 +1,1608 @@
+/* =====================================================================
+   Campeonatos — tema azul
+   Cores:  Azul quadra #0B3D91 · Azul céu #2F7BEA · Noite #0A1A3A
+           Gelo #F3F6FB · Amarelo bola #FFC83D (só etapa atual/destaques)
+   Letras: Barlow (texto) e Barlow Condensed (títulos e números)
+   ===================================================================== */
+
+@font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("lib/fonts/barlow-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("lib/fonts/barlow-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("lib/fonts/barlow-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 700; font-display: swap; src: url("lib/fonts/barlow-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("lib/fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("lib/fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
+
+:root {
+    --azul-quadra: #0B3D91;
+    --azul-quadra-escuro: #082D6B;
+    --azul-ceu: #2F7BEA;
+    --azul-claro: #E6EFFD;
+    --noite: #0A1A3A;
+    --gelo: #F3F6FB;
+    --linha: #DCE4F2;
+    --texto: #16213D;
+    --texto-suave: #5B6787;
+    --amarelo: #FFC83D;
+    --verde: #1A9E6A;
+    --vermelho: #D64545;
+
+    --fonte-texto: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --fonte-titulo: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+
+    /* Bootstrap usando as nossas cores */
+    --bs-primary: #0B3D91;
+    --bs-primary-rgb: 11, 61, 145;
+    --bs-link-color: #0B3D91;
+    --bs-link-color-rgb: 11, 61, 145;
+    --bs-link-hover-color: #2F7BEA;
+    --bs-link-hover-color-rgb: 47, 123, 234;
+    --bs-body-color: #16213D;
+    --bs-body-bg: #F3F6FB;
+    --bs-body-font-family: var(--fonte-texto);
+    --bs-border-color: #DCE4F2;
+    --bs-success: #1A9E6A;
+    --bs-success-rgb: 26, 158, 106;
+    --bs-danger: #D64545;
+    --bs-danger-rgb: 214, 69, 69;
+    --bs-secondary-color: #5B6787;
+    --bs-border-radius: 0.6rem;
+    --bs-border-radius-lg: 0.85rem;
+}
+
+html, body {
+    font-family: var(--fonte-texto);
+    background: var(--gelo);
+    color: var(--texto);
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6, .titulo {
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--noite);
+}
+
+h1 { font-size: 2.2rem; line-height: 1.05; }
+h4 { font-size: 1.45rem; }
+h5 { font-size: 1.25rem; }
+
+h1:focus { outline: none; }
+
+/* Números (placares, contagens) sempre na letra de placar */
+.numero {
+    font-family: var(--fonte-titulo);
+    font-variant-numeric: tabular-nums;
+}
+
+a { color: var(--azul-quadra); }
+a:hover { color: var(--azul-ceu); }
+
+.text-muted { color: var(--texto-suave) !important; }
+
+/* ---------- Foco visível para teclado ---------- */
+:focus-visible {
+    outline: 3px solid var(--azul-ceu);
+    outline-offset: 2px;
+}
+
+.btn:focus-visible, .form-control:focus, .form-select:focus, .form-check-input:focus {
+    box-shadow: 0 0 0 0.25rem rgba(47, 123, 234, 0.3);
+    border-color: var(--azul-ceu);
+}
+
+/* ---------- Botões ---------- */
+.btn {
+    font-weight: 600;
+    border-radius: 0.6rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.08s;
+}
+
+.btn:active { transform: scale(0.98); }
+
+.btn-lg { font-size: 1.05rem; padding: 0.7rem 1.2rem; }
+
+.btn-primary {
+    --bs-btn-bg: var(--azul-quadra);
+    --bs-btn-border-color: var(--azul-quadra);
+    --bs-btn-hover-bg: var(--azul-quadra-escuro);
+    --bs-btn-hover-border-color: var(--azul-quadra-escuro);
+    --bs-btn-active-bg: var(--azul-quadra-escuro);
+    --bs-btn-active-border-color: var(--azul-quadra-escuro);
+    --bs-btn-disabled-bg: #7d95c2;
+    --bs-btn-disabled-border-color: #7d95c2;
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--azul-quadra);
+    --bs-btn-border-color: #b9cbea;
+    --bs-btn-hover-bg: var(--azul-claro);
+    --bs-btn-hover-color: var(--azul-quadra);
+    --bs-btn-hover-border-color: var(--azul-ceu);
+    --bs-btn-active-bg: var(--azul-claro);
+    --bs-btn-active-color: var(--azul-quadra);
+}
+
+.btn-outline-secondary {
+    --bs-btn-color: var(--texto-suave);
+    --bs-btn-border-color: var(--linha);
+    --bs-btn-hover-bg: #eaf0f9;
+    --bs-btn-hover-color: var(--texto);
+    --bs-btn-hover-border-color: #c6d3ea;
+    --bs-btn-active-bg: #e1e9f6;
+    --bs-btn-active-color: var(--texto);
+}
+
+.btn-success {
+    --bs-btn-bg: var(--verde);
+    --bs-btn-border-color: var(--verde);
+    --bs-btn-hover-bg: #158456;
+    --bs-btn-hover-border-color: #158456;
+}
+
+.btn-link {
+    color: var(--azul-quadra);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+/* ---------- Cartões ---------- */
+.card {
+    border: 1px solid var(--linha);
+    border-radius: 0.85rem;
+    box-shadow: none !important;
+    background: #fff;
+}
+
+.card-title {
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    font-size: 1.3rem;
+    color: var(--noite);
+}
+
+.card-campeonato {
+    transition: border-color 0.15s, transform 0.15s;
+}
+
+.card-campeonato:hover {
+    border-color: var(--azul-ceu);
+    transform: translateY(-2px);
+}
+
+/* ---------- Formulários ---------- */
+.form-label {
+    font-weight: 600;
+    color: var(--noite);
+    margin-bottom: 0.3rem;
+}
+
+.form-text { color: var(--texto-suave); }
+
+.form-control, .form-select {
+    border-color: var(--linha);
+    border-radius: 0.6rem;
+    background-color: #fff;
+}
+
+.form-check-input:checked {
+    background-color: var(--azul-quadra);
+    border-color: var(--azul-quadra);
+}
+
+.valid.modified:not([type=checkbox]) { border-color: var(--verde); }
+.invalid { border-color: var(--vermelho) !important; }
+.validation-message { color: var(--vermelho); font-size: 0.9rem; margin-top: 0.25rem; }
+
+/* ---------- Avisos ---------- */
+.alert {
+    border-radius: 0.75rem;
+    border-width: 1px;
+}
+
+.alert-info { background: var(--azul-claro); border-color: #c9dbf8; color: var(--azul-quadra-escuro); }
+.alert-success { background: #e5f6ee; border-color: #bfe6d3; color: #0f6b47; }
+.alert-warning { background: #fff7e0; border-color: #ffe39a; color: #7a5600; }
+.alert-danger { background: #fdecec; border-color: #f5c6c6; color: #a12d2d; }
+
+/* ---------- Listas e tabelas ---------- */
+.list-group-item { border-color: var(--linha); }
+.table { --bs-table-border-color: var(--linha); }
+.table-success { --bs-table-bg: #e5f6ee; }
+
+/* ---------- Selos de status ---------- */
+.badge { font-weight: 600; letter-spacing: 0.01em; padding: 0.4em 0.7em; border-radius: 999px; }
+.status-rascunho { background: #e9edf5; color: #46516e; }
+.status-inscricoes { background: var(--azul-claro); color: var(--azul-quadra); }
+.status-duplas { background: #e4f3ff; color: #0d5e9e; }
+.status-andamento { background: var(--amarelo); color: #3d2c00; }
+.status-encerrado { background: var(--noite); color: #fff; }
+
+/* =====================================================================
+   Componentes de orientação
+   ===================================================================== */
+
+/* ---------- Cabeçalho de página ---------- */
+.pagina-cabecalho { margin-bottom: 1.25rem; }
+
+.pagina-voltar {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-weight: 600;
+    text-decoration: none;
+    margin-bottom: 0.4rem;
+    color: var(--texto-suave);
+}
+
+.pagina-voltar:hover { color: var(--azul-quadra); }
+
+.pagina-titulo-linha {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.pagina-titulo-linha h1 { margin: 0; }
+
+.pagina-descricao {
+    color: var(--texto-suave);
+    margin: 0.35rem 0 0;
+    max-width: 62ch;
+}
+
+/* ---------- Trilha de etapas do campeonato ---------- */
+.etapas {
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: relative;
+}
+
+/* Linha da quadra ligando as etapas */
+.etapas::before {
+    content: "";
+    position: absolute;
+    top: 17px;
+    left: 10%;
+    right: 10%;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--linha);
+}
+
+.etapas::after {
+    content: "";
+    position: absolute;
+    top: 17px;
+    left: 10%;
+    height: 4px;
+    border-radius: 4px;
+    width: calc(80% * var(--progresso, 0));
+    background: var(--azul-quadra);
+    transition: width 0.5s ease;
+}
+
+.etapa {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--texto-suave);
+}
+
+.etapa-marca {
+    width: 38px;
+    height: 38px;
+    margin: 0 auto 0.35rem;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #fff;
+    border: 3px solid var(--linha);
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: var(--texto-suave);
+}
+
+.etapa.feita .etapa-marca {
+    background: var(--azul-quadra);
+    border-color: var(--azul-quadra);
+    color: #fff;
+}
+
+.etapa.atual .etapa-marca {
+    background: var(--amarelo);
+    border-color: var(--azul-quadra);
+    color: var(--noite);
+    box-shadow: 0 0 0 5px rgba(255, 200, 61, 0.35);
+}
+
+.etapa.atual { color: var(--noite); font-weight: 700; }
+.etapa.feita { color: var(--azul-quadra); }
+
+@media (max-width: 575.98px) {
+    .etapa-nome { font-size: 0.72rem; line-height: 1.1; display: block; }
+    .etapa-marca { width: 32px; height: 32px; font-size: 0.95rem; }
+    .etapas::before, .etapas::after { top: 14px; }
+}
+
+/* ---------- Próximo passo (a ação principal da tela) ---------- */
+.proximo-passo {
+    position: relative;
+    background: var(--azul-quadra);
+    color: #fff;
+    border-radius: 1rem;
+    padding: 1.15rem 1.25rem;
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+}
+
+/* Faixa amarela à esquerda, como a linha lateral da quadra */
+.proximo-passo::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    background: var(--amarelo);
+}
+
+.proximo-passo-rotulo {
+    font-weight: 600;
+    color: #b9cdf2;
+    font-size: 0.9rem;
+    margin-bottom: 0.15rem;
+}
+
+.proximo-passo-titulo {
+    font-family: var(--fonte-titulo);
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    margin: 0 0 0.35rem;
+}
+
+.proximo-passo-texto {
+    color: #dbe6fb;
+    margin: 0 0 0.9rem;
+    max-width: 60ch;
+}
+
+.proximo-passo .btn-light {
+    --bs-btn-bg: #fff;
+    --bs-btn-color: var(--azul-quadra);
+    --bs-btn-hover-bg: var(--amarelo);
+    --bs-btn-hover-color: var(--noite);
+    --bs-btn-hover-border-color: var(--amarelo);
+    --bs-btn-border-color: #fff;
+}
+
+.proximo-passo .btn-outline-light {
+    --bs-btn-color: #fff;
+    --bs-btn-border-color: rgba(255, 255, 255, 0.45);
+    --bs-btn-hover-bg: rgba(255, 255, 255, 0.12);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-border-color: #fff;
+}
+
+/* ---------- Seções da página ---------- */
+.secao-titulo {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    font-size: 1.4rem;
+    color: var(--noite);
+    margin: 0 0 0.75rem;
+}
+
+.secao-titulo .bi { color: var(--azul-ceu); font-size: 1.15rem; }
+
+/* ---------- Estado vazio ---------- */
+.estado-vazio {
+    text-align: center;
+    padding: 2.25rem 1rem;
+    border: 2px dashed var(--linha);
+    border-radius: 1rem;
+    background: #fff;
+}
+
+.estado-vazio .bi {
+    font-size: 2.4rem;
+    color: var(--azul-ceu);
+}
+
+.estado-vazio h3 { font-size: 1.5rem; margin: 0.5rem 0 0.25rem; }
+.estado-vazio p { color: var(--texto-suave); max-width: 42ch; margin: 0 auto 1rem; }
+
+/* ---------- Dica ---------- */
+.dica {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    background: var(--azul-claro);
+    color: var(--azul-quadra-escuro);
+    border-radius: 0.75rem;
+    padding: 0.7rem 0.9rem;
+    font-size: 0.93rem;
+}
+
+.dica .bi { font-size: 1.1rem; margin-top: 0.05rem; color: var(--azul-ceu); }
+
+/* Dica de atenção (ex.: formato do mata-mata ruim para os 1ºs colocados) */
+.dica.atencao { background: #fdeedd; color: #6b3507; }
+.dica.atencao .bi { color: #c26a12; }
+
+/* Prévia dos primeiros jogos do mata-mata (montagem das chaves) */
+.confrontos-previa { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.confronto-previa {
+    background: var(--gelo);
+    border: 1px solid var(--linha);
+    border-radius: 999px;
+    padding: 0.2rem 0.75rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.confronto-previa .x { color: var(--texto-suave); font-weight: 400; margin: 0 0.15rem; }
+
+/* Títulos "Criados por você" / "Você ajuda a organizar" na lista de campeonatos */
+.secao-titulo.lista-grupo { font-size: 1.2rem; }
+.secao-titulo.lista-grupo .contador { background: #fff; border: 1px solid var(--linha); }
+
+/* Informações curtas em "chips" (no lugar de frases) */
+.chips-info { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chips-info > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: var(--gelo);
+    border: 1px solid var(--linha);
+    border-radius: 999px;
+    padding: 0.2rem 0.7rem;
+    font-size: 0.85rem;
+    color: var(--texto);
+}
+.chips-info > span strong { color: var(--noite); }
+
+/* Classificação com pódios Ouro, Prata e Bronze: a cor da divisão de cada dupla */
+.linha-divisao td:first-child { border-left: 4px solid var(--cor-divisao); }
+.linha-divisao-0 { --cor-divisao: #e8a800; --bs-table-bg: rgba(255, 200, 61, 0.16); }
+.linha-divisao-1 { --cor-divisao: #8e9bb0; --bs-table-bg: rgba(169, 180, 196, 0.2); }
+.linha-divisao-2 { --cor-divisao: #c26a2e; --bs-table-bg: rgba(194, 106, 46, 0.13); }
+.legenda-divisoes { display: flex; flex-wrap: wrap; gap: 0.8rem; font-size: 0.8rem; color: var(--texto-suave); }
+.legenda-divisoes span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.legenda-divisoes span::before {
+    content: "";
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    background: var(--cor-divisao);
+}
+
+/* Montagem: uma linha por divisão (Ouro, Prata, Bronze) */
+.divisao-linha {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+    padding: 0.75rem;
+    border: 1px solid var(--linha);
+    border-radius: 0.9rem;
+    background: #fff;
+}
+.divisao-linha + .divisao-linha { margin-top: 0.6rem; }
+.divisao-linha .medalha { width: 2.3rem; height: 2.3rem; font-size: 1rem; }
+.divisao-linha-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.divisao-nome { font-family: var(--fonte-titulo); font-weight: 700; font-size: 1.15rem; color: var(--noite); line-height: 1.1; }
+.divisao-quem { font-size: 0.85rem; color: var(--texto-suave); }
+.divisao-linha .form-select { width: auto; min-width: 11rem; }
+.divisao-vazia { border-style: dashed; background: transparent; color: var(--texto-suave); }
+.divisao-titulo { display: flex; align-items: center; gap: 0.5rem; font-family: var(--fonte-titulo); font-weight: 700; font-size: 1.15rem; color: var(--noite); }
+.divisao-titulo .medalha { width: 1.8rem; height: 1.8rem; font-size: 0.85rem; }
+
+
+/* ---------- Atalhos do início ---------- */
+.atalho {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 1rem;
+    border: 1px solid var(--linha);
+    border-radius: 0.85rem;
+    background: #fff;
+    color: var(--texto);
+    text-decoration: none;
+    transition: border-color 0.15s;
+}
+
+.atalho:hover { border-color: var(--azul-ceu); color: var(--texto); }
+
+.atalho-icone {
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+    border-radius: 0.75rem;
+    display: grid;
+    place-items: center;
+    background: var(--azul-claro);
+    color: var(--azul-quadra);
+    font-size: 1.35rem;
+}
+
+.atalho strong { display: block; font-size: 1.05rem; }
+.atalho span { color: var(--texto-suave); font-size: 0.9rem; }
+
+/* ---------- Mensagem que aparece depois de uma ação ---------- */
+.aviso-acao {
+    animation: aviso-entra 0.25s ease-out;
+}
+
+@keyframes aviso-entra {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* ---------- Celular e tablet (toque) ---------- */
+@media (max-width: 991.98px) {
+    /* 16px evita que o iPhone dê zoom sozinho ao tocar no campo */
+    .form-control, .form-select { font-size: 16px; min-height: 48px; }
+    .btn { min-height: 44px; }
+    h1 { font-size: 1.9rem; }
+    .proximo-passo-titulo { font-size: 1.4rem; }
+}
+
+/* iPad e outras telas de toque grandes: também 16px nos campos, para não dar zoom ao tocar */
+@media (pointer: coarse) {
+    .form-control, .form-select { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- Erro do Blazor ---------- */
+.blazor-error-boundary {
+    background: #b32121;
+    padding: 1rem 1rem 1rem 1.5rem;
+    color: white;
+}
+
+.blazor-error-boundary::after { content: "Ocorreu um erro nesta parte da tela."; }
+
+.darker-border-checkbox.form-check-input { border-color: #929292; }
+
+/* ===== Placar do árbitro ===== */
+.placar-lado {
+    border: 1px solid var(--linha);
+    border-radius: 14px;
+    padding: 12px;
+    text-align: center;
+}
+
+.placar-nome {
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1.2;
+    word-break: break-word;
+}
+
+.placar-pontos {
+    font-family: var(--fonte-titulo);
+    font-size: 4.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.placar-mais {
+    width: 100%;
+    min-height: 72px;
+    font-size: 1.8rem;
+    font-weight: 700;
+    border-radius: 12px;
+}
+
+.placar-menos {
+    margin-top: 4px;
+    color: #6c757d;
+}
+
+/* ===== Telão ===== */
+.telao-centro {
+    min-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2vw;
+    padding: 2rem;
+}
+
+.telao-escolha {
+    width: 100%;
+    max-width: 520px;
+    text-align: center;
+    font-size: 1.1rem;
+}
+
+.telao-tela-cheia {
+    position: fixed;
+    left: 50%;
+    top: 8px;
+    transform: translateX(-50%);
+    z-index: 40;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    opacity: 0.5;
+}
+
+.telao-tela-cheia:hover {
+    opacity: 1;
+}
+
+:fullscreen .telao-tela-cheia {
+    display: none;
+}
+
+/* Fogos de artifício do campeão: canvas em tela cheia, atrás do texto */
+#fogos-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.telao-campeao {
+    text-align: center;
+    position: relative;
+    z-index: 2;
+}
+
+.telao-campeao-camp {
+    font-size: 2.4vw;
+    color: #aab3d6;
+    font-weight: 700;
+}
+
+.telao-campeao-rotulo {
+    margin-top: 3vh;
+    font-size: 3vw;
+    font-weight: 800;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: #ffcc00;
+}
+
+.telao-campeao-nome {
+    margin-top: 2vh;
+    font-size: 6vw;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+/* ---------- Mini progresso das etapas (lista de campeonatos) ---------- */
+.progresso-etapas {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+}
+
+.progresso-etapas span {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--linha);
+}
+
+.progresso-etapas .feita { background: var(--azul-quadra); }
+.progresso-etapas .atual { background: var(--amarelo); }
+
+/* ---------- Formulário em partes (novo campeonato) ---------- */
+.formulario-etapas {
+    max-width: 760px;
+}
+
+.numero-secao {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    background: var(--azul-quadra);
+    color: #fff;
+    font-size: 1rem;
+}
+
+.opcoes-modalidade {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+}
+
+.opcao {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 56px;
+    border: 2px solid var(--linha);
+    border-radius: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    background: #fff;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.opcao .bi { font-size: 1.25rem; color: var(--texto-suave); }
+
+.opcao.marcada {
+    border-color: var(--azul-quadra);
+    background: var(--azul-claro);
+    color: var(--azul-quadra);
+}
+
+.opcao.marcada .bi { color: var(--azul-quadra); }
+
+.opcao:has(input:focus-visible) {
+    outline: 3px solid var(--azul-ceu);
+    outline-offset: 2px;
+}
+
+/* ---------- Campeões ---------- */
+.campeao-destaque {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    background: var(--noite);
+    color: #fff;
+    border-radius: 1rem;
+    padding: 1.1rem 1.3rem;
+    border-left: 6px solid var(--amarelo);
+}
+
+.campeao-destaque .bi {
+    font-size: 2.4rem;
+    color: var(--amarelo);
+}
+
+.campeao-rotulo { color: #b8c6e6; font-weight: 600; }
+
+.campeao-nome {
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    font-size: 1.8rem;
+    line-height: 1.1;
+}
+
+/* ---------- Quadras ---------- */
+.codigo-arbitro {
+    font-size: 1.9rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--azul-quadra);
+}
+
+.placar-mini {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--noite);
+}
+
+/* =========================================================
+   Passo a passo (tutorial)
+   ========================================================= */
+@keyframes tutorial-pulso {
+    0%, 100% { box-shadow: 0 0 0 3px var(--amarelo-bola, #FFC83D); }
+    50% { box-shadow: 0 0 0 8px rgba(255, 200, 61, 0.45); }
+}
+
+.tutorial-fundo {
+    position: fixed;
+    inset: 0;
+    z-index: 1080;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(10, 26, 58, 0.6);
+    animation: tutorial-aparecer 0.2s ease-out;
+}
+
+.tutorial-pergunta {
+    width: 100%;
+    max-width: 400px;
+    padding: 1.75rem 1.5rem 1.5rem;
+    background: #fff;
+    border-top: 5px solid #FFC83D;
+    border-radius: 1rem;
+    text-align: center;
+}
+
+.tutorial-pergunta h2 {
+    font-family: var(--fonte-titulo, 'Barlow Condensed'), sans-serif;
+    font-weight: 700;
+    font-size: 1.8rem;
+    color: #0A1A3A;
+    margin: 0.5rem 0 0.4rem;
+}
+
+.tutorial-pergunta p {
+    color: #4a5a78;
+    margin-bottom: 1.25rem;
+}
+
+.tutorial-icone {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.2rem;
+    height: 3.2rem;
+    border-radius: 50%;
+    background: #E8F0FD;
+    color: #0B3D91;
+    font-size: 1.5rem;
+}
+
+.tutorial-cartao {
+    position: fixed;
+    z-index: 1070;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    width: 340px;
+    max-width: calc(100vw - 1.5rem);
+    padding: 1rem 1.1rem;
+    background: #0A1A3A;
+    color: #fff;
+    border-left: 5px solid #FFC83D;
+    border-radius: 0.9rem;
+    box-shadow: 0 10px 30px rgba(10, 26, 58, 0.35);
+    animation: tutorial-aparecer 0.25s ease-out;
+}
+
+.tutorial-cartao.minimizado {
+    width: auto;
+    padding: 0;
+    border-left: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.tutorial-reabrir {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 1rem;
+    border: 0;
+    border-radius: 999px;
+    background: #FFC83D;
+    color: #0A1A3A;
+    font-weight: 700;
+    box-shadow: 0 6px 18px rgba(10, 26, 58, 0.3);
+}
+
+.tutorial-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #FFC83D;
+}
+
+.tutorial-fechar {
+    border: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 1.1rem;
+    padding: 0 0.25rem;
+}
+
+.tutorial-barra {
+    height: 4px;
+    margin: 0.5rem 0 0.75rem;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.15);
+    overflow: hidden;
+}
+
+.tutorial-barra span {
+    display: block;
+    height: 100%;
+    background: #FFC83D;
+    transition: width 0.4s ease;
+}
+
+.tutorial-cartao h3 {
+    color: #fff;
+    font-family: var(--fonte-titulo, 'Barlow Condensed'), sans-serif;
+    font-weight: 700;
+    font-size: 1.4rem;
+    margin: 0 0 0.25rem;
+}
+
+.tutorial-cartao p {
+    font-size: 0.95rem;
+    color: rgba(255, 255, 255, 0.85);
+    margin-bottom: 0.75rem;
+}
+
+.tutorial-sair {
+    color: rgba(255, 255, 255, 0.65);
+    text-decoration: none;
+    padding-left: 0;
+}
+
+.tutorial-sair:hover {
+    color: #fff;
+}
+
+.tutorial-fim {
+    text-align: center;
+}
+
+.tutorial-fim .tutorial-icone {
+    background: #FFC83D;
+    color: #0A1A3A;
+    margin-bottom: 0.5rem;
+}
+
+.tutorial-alvo {
+    outline: 3px solid #FFC83D !important;
+    outline-offset: 4px;
+    border-radius: 0.6rem;
+    animation: tutorial-pulso 1.6s ease-in-out infinite;
+}
+
+.tutorial-chacoalha {
+    animation: tutorial-chacoalha 0.4s ease-in-out;
+}
+
+@keyframes tutorial-chacoalha {
+    0%, 100% { transform: none; }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+}
+
+.tutorial-cartao .tutorial-instrucao {
+    font-size: 1.05rem;
+    font-weight: 500;
+    color: #fff;
+    margin-bottom: 0.6rem;
+}
+
+.tutorial-pontos {
+    display: flex;
+    gap: 0.3rem;
+    margin-bottom: 0.7rem;
+}
+
+.tutorial-pontos span {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.25);
+}
+
+.tutorial-pontos span.feito {
+    background: rgba(255, 200, 61, 0.6);
+}
+
+.tutorial-pontos span.atual {
+    width: 1.4rem;
+    border-radius: 999px;
+    background: #FFC83D;
+}
+
+.tutorial-acoes {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.tutorial-sombra {
+    position: fixed;
+    inset: 0;
+    z-index: 1060;
+    background: rgba(10, 26, 58, 0.55);
+    pointer-events: none; /* quem bloqueia os toques é o tutorial.js */
+}
+
+@keyframes tutorial-aparecer {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* Celular e tablet: o cartão fica em cima do menu de baixo */
+@media (max-width: 991.98px) {
+    .tutorial-cartao {
+        left: 0.75rem;
+        right: 0.75rem;
+        width: auto;
+        max-width: none;
+        bottom: calc(4.2rem + 0.75rem + env(safe-area-inset-bottom));
+    }
+
+    .tutorial-cartao {
+        padding: 0.8rem 0.95rem;
+    }
+
+    .tutorial-cartao h3 {
+        font-size: 1.25rem;
+    }
+
+    .tutorial-cartao p {
+        font-size: 0.9rem;
+        margin-bottom: 0.4rem;
+    }
+
+    .tutorial-cartao .tutorial-instrucao {
+        font-size: 1rem;
+    }
+
+    .tutorial-cartao.minimizado {
+        left: auto;
+    }
+
+    /* Dá espaço no fim da página para nada ficar escondido atrás do cartão */
+    body:has(.tutorial-cartao:not(.minimizado)) .content {
+        padding-bottom: calc(16rem + env(safe-area-inset-bottom));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tutorial-fundo, .tutorial-cartao { animation: none; }
+}
+
+/* ===================== Campeonatos por perto ===================== */
+.separador-ou {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--texto-suave);
+    font-size: 0.85rem;
+    margin: 0.25rem 0 0.75rem;
+}
+
+.separador-ou::before,
+.separador-ou::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--linha);
+}
+
+.card-perto .badge.distancia {
+    background: var(--azul-claro);
+    color: var(--azul-quadra);
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.cartao-local .bi-geo-alt-fill {
+    color: var(--azul-ceu);
+}
+
+.dados-inscricao {
+    background: var(--gelo);
+    border: 1px solid var(--linha);
+    border-radius: 0.75rem;
+    padding: 0.85rem 1rem;
+}
+
+.dados-inscricao dt {
+    font-weight: 600;
+    color: var(--texto-suave);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.dados-inscricao dd {
+    margin-bottom: 0.5rem;
+}
+
+.dados-inscricao dd:last-child {
+    margin-bottom: 0;
+}
+
+/* ===================== Telão: palco + coluna do QR code ===================== */
+.telao-palco {
+    height: 100vh;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    position: relative;
+    z-index: 2;
+}
+
+.telao-palco.com-qr {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.telao-conteudo {
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* Coluna enxuta: nome da quadra no canto de cima, QR grande embaixo */
+.telao-lateral {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 1.4vh;
+    padding: 3vh 2.5vw 3vh 0;
+    animation: telao-entrar-baixo 0.8s ease-out both;
+}
+
+.telao-lateral-espaco {
+    flex: 1;
+}
+
+.telao-lateral-quadra {
+    align-self: flex-end;
+    font-family: var(--fonte-titulo);
+    background: #ffc83d;
+    color: #0A1A3A;
+    font-weight: 800;
+    font-size: min(2.2vw, 4vh);
+    padding: 0.6vh 1.6vw;
+    border-radius: 999px;
+    box-shadow: 0 0 3vh rgba(255, 200, 61, 0.45);
+    white-space: nowrap;
+}
+
+/* Com a coluna do QR, o nome da quadra sai do topo do conteúdo (vai para o canto direito) */
+.telao-palco.com-qr .topo > .quadra {
+    display: none;
+}
+
+.telao-lateral-qr {
+    width: min(19vw, 36vh);
+    aspect-ratio: 1;
+    background: #fff;
+    border-radius: 1.2vw;
+    padding: 1vh;
+    line-height: 0;
+    animation: telao-brilho-qr 3s ease-in-out infinite;
+}
+
+.telao-lateral-qr svg {
+    width: 100%;
+    height: 100%;
+}
+
+.telao-lateral-texto {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    line-height: 1.15;
+}
+
+.telao-lateral-texto strong {
+    font-family: var(--fonte-titulo);
+    font-size: min(2vw, 3.8vh);
+    font-weight: 800;
+    color: #ffc83d;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.telao-lateral-texto span {
+    font-size: min(1.3vw, 2.4vh);
+    color: #c7d2f2;
+}
+
+.telao-ao-vivo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6vw;
+    background: #e5243b;
+    color: #fff;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    font-size: min(1.2vw, 2.2vh);
+    padding: 0.5vh 1vw;
+    border-radius: 999px;
+}
+
+.telao-ao-vivo .pulso {
+    width: 0.8vw;
+    height: 0.8vw;
+    min-width: 8px;
+    min-height: 8px;
+    border-radius: 50%;
+    background: #fff;
+    animation: telao-pulso 1.2s ease-in-out infinite;
+}
+
+@keyframes telao-pulso {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(0.55); opacity: 0.45; }
+}
+
+@keyframes telao-brilho-qr {
+    0%, 100% { box-shadow: 0 0 0 0.4vh #ffc83d, 0 0 2vh rgba(255, 200, 61, 0.25); }
+    50% { box-shadow: 0 0 0 0.4vh #ffc83d, 0 0 5vh rgba(255, 200, 61, 0.55); }
+}
+
+@keyframes telao-entrar-baixo {
+    from { transform: translateY(3vh); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+
+@keyframes telao-entrar-lado {
+    from { transform: translateX(-3vw); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+
+/* =====================================================================
+   Visual 2.0 — acabamento do sistema todo
+   (fica no fim para valer por cima das regras antigas)
+   ===================================================================== */
+body {
+    background:
+        radial-gradient(ellipse 60% 40% at 100% 0%, rgba(47, 123, 234, 0.07), transparent 60%),
+        var(--gelo);
+    background-attachment: fixed;
+}
+
+/* Cartões: sem borda dura, sombra suave e cantos mais redondos */
+.card {
+    border: 0;
+    border-radius: 1.1rem;
+    box-shadow: 0 1px 2px rgba(10, 26, 58, 0.05), 0 8px 24px rgba(11, 61, 145, 0.06) !important;
+}
+
+/* Título de seção com o ícone numa "bolinha" */
+.secao-titulo {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: 1.35rem;
+    margin-bottom: 0.9rem;
+}
+
+.secao-titulo > .bi {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.65rem;
+    display: inline-grid;
+    place-items: center;
+    background: var(--azul-claro);
+    color: var(--azul-ceu);
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+
+/* Contador ao lado de títulos: "Duplas (10)" */
+.contador {
+    font-family: var(--fonte-titulo);
+    font-size: 0.9rem;
+    font-weight: 700;
+    background: var(--gelo);
+    color: var(--texto-suave);
+    border-radius: 999px;
+    padding: 0.1rem 0.55rem;
+    line-height: 1.4;
+}
+
+.contador.alerta {
+    background: #fdeedd;
+    color: #9a4d0b;
+}
+
+/* Botão só com ícone */
+.btn-icone {
+    width: 2.2rem;
+    height: 2.2rem;
+    border-radius: 0.7rem;
+    border: 1px solid var(--linha);
+    background: #fff;
+    color: var(--texto-suave);
+    display: inline-grid;
+    place-items: center;
+    text-decoration: none;
+    flex-shrink: 0;
+    transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.08s;
+}
+
+.btn-icone:hover {
+    background: var(--azul-claro);
+    color: var(--azul-quadra);
+    border-color: #c6d6f3;
+}
+
+.btn-icone:active {
+    transform: scale(0.94);
+}
+
+.btn-icone.perigo:hover {
+    background: #fdecec;
+    color: var(--vermelho);
+    border-color: #f5c6c6;
+}
+
+.btn-icone.whatsapp {
+    color: #1A9E6A;
+}
+
+.btn-icone.whatsapp:hover {
+    background: #e3f5ec;
+    color: #0f6b47;
+    border-color: #bfe6d3;
+}
+
+/* Avatar com iniciais */
+.avatar {
+    --avatar-cor: var(--azul-ceu);
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    background: var(--avatar-cor);
+    color: #fff;
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    font-size: 1rem;
+    letter-spacing: 0.02em;
+    box-shadow: 0 0 0 2px #fff;
+}
+
+.avatar-pequeno {
+    width: 1.6rem;
+    height: 1.6rem;
+    font-size: 0.72rem;
+}
+
+/* Botões principais com leve degradê */
+.btn-primary {
+    background-image: linear-gradient(135deg, #1a56c4 0%, #0B3D91 100%);
+    border-color: transparent;
+    box-shadow: 0 4px 12px rgba(11, 61, 145, 0.25);
+}
+
+.btn-primary:hover {
+    background-image: linear-gradient(135deg, #2F7BEA 0%, #0B3D91 100%);
+}
+
+.btn-success {
+    box-shadow: 0 4px 12px rgba(26, 158, 106, 0.22);
+}
+
+/* Listas antigas: mais leves */
+.list-group-item {
+    border-color: var(--linha);
+}
+
+.list-group {
+    border-radius: 0.9rem;
+}
+
+/* Próximo passo: mais vibrante */
+.proximo-passo {
+    border-radius: 1.2rem;
+    background:
+        radial-gradient(ellipse 60% 120% at 100% 0%, rgba(255, 200, 61, 0.25), transparent 60%),
+        linear-gradient(135deg, #1a56c4 0%, #0B3D91 60%, #0A1A3A 100%);
+    box-shadow: 0 12px 28px rgba(11, 61, 145, 0.25);
+}
+
+/* Etapas: um pouco mais de respiro */
+.etapas {
+    margin-bottom: 1rem;
+}
+
+/* Campos de formulário mais modernos */
+.form-control,
+.form-select {
+    border-radius: 0.7rem;
+    min-height: 2.6rem;
+}
+
+.form-control-sm {
+    min-height: 2.2rem;
+}
+
+/* Cartões laterais (local, juízes) */
+.painel-lateral {
+    padding: 1.1rem 1.2rem;
+}
+
+.painel-lateral-topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.9rem;
+}
+
+.min-w-0 {
+    min-width: 0;
+}
+
+.local-icone {
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 0.8rem;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, #2F7BEA, #0B3D91);
+    color: #fff;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+}
+
+.cartao-local .local-icone .bi-geo-alt-fill {
+    color: #fff;
+}
+
+.vazio-lateral {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    color: var(--texto-suave);
+    background: var(--gelo);
+    border: 1px dashed var(--linha);
+    border-radius: 0.8rem;
+    padding: 0.8rem;
+    font-weight: 500;
+    font-size: 0.95rem;
+}
+
+.lista-lateral {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.item-lateral {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.4rem 0.45rem;
+    border-radius: 0.75rem;
+    background: var(--gelo);
+}
+
+.item-lateral-nome {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Juízes e organizadores tirados (cartões laterais): lista recolhida */
+.tirados {
+    margin-top: 0.75rem;
+}
+
+.tirados summary {
+    cursor: pointer;
+    color: var(--texto-suave);
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+/* Cartões clicáveis (listas de campeonatos): sobem e ganham contorno azul */
+.card.card-campeonato {
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.card.card-campeonato:hover {
+    box-shadow: 0 0 0 2px var(--azul-ceu), 0 12px 28px rgba(11, 61, 145, 0.14) !important;
+}
+
+/* Cartão de alerta (ex.: pergunta das quadras): contorno amarelo */
+.card.border-warning {
+    box-shadow: 0 0 0 2px var(--amarelo), 0 10px 26px rgba(255, 200, 61, 0.22) !important;
+}
+
+/* Botão de ícone menor (dentro de listas compactas) */
+.btn-icone.pequeno {
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 0.6rem;
+    font-size: 0.85rem;
+}
+
+/* Iniciais com número ("T10"): letra um pouco menor para caber */
+.avatar-longo {
+    font-size: 0.8rem;
+    letter-spacing: -0.02em;
+}
+
+.avatar-pequeno.avatar-longo {
+    font-size: 0.58rem;
+}
+
+/* =====================================================================
+   Premiação: medalhas, caixa do resultado e pódio no telão
+   ===================================================================== */
+.medalha {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    font-family: var(--fonte-titulo);
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 1;
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18), 0 2px 6px rgba(10, 26, 58, 0.18);
+}
+
+.medalha-1 { background: linear-gradient(135deg, #ffe07a 0%, #e8a800 100%); color: #5a3d00; }
+.medalha-2 { background: linear-gradient(135deg, #f1f4f9 0%, #a9b4c4 100%); color: #34405a; }
+.medalha-3 { background: linear-gradient(135deg, #f4b882 0%, #c26a2e 100%); color: #4a2405; }
+
+/* Caixa escura com o pódio (chaves e página do campeonato) */
+.podio-destaque {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1.2rem;
+    padding: 1rem 1.2rem 0;
+    color: #fff;
+    background:
+        radial-gradient(ellipse 60% 90% at 50% 0%, rgba(255, 200, 61, 0.28), transparent 65%),
+        linear-gradient(160deg, #0B3D91 0%, #0A1A3A 100%);
+    box-shadow: 0 12px 30px rgba(11, 61, 145, 0.25);
+}
+
+.podio-destaque-topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.5rem;
+}
+
+.podio-destaque-titulo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--fonte-titulo);
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.podio-destaque-titulo .bi {
+    color: var(--amarelo);
+}
+
+/* Telão: pódio na frente dos fogos */
+.telao-podio {
+    position: relative;
+    z-index: 2;
+    width: min(92vw, 1400px);
+    text-align: center;
+}
+
+.telao-podio .telao-campeao-rotulo {
+    margin: 1.5vh 0 4vh;
+}

@@ -1,0 +1,91 @@
+.publico {
+    min-height: 100vh;
+    background: var(--gelo);
+}
+
+.publico-topo {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--azul-quadra);
+    border-bottom: 4px solid var(--amarelo);
+    padding-top: env(safe-area-inset-top);
+}
+
+.publico-topo-conteudo {
+    max-width: 760px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1rem;
+}
+
+.marca {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--fonte-titulo);
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff;
+    text-decoration: none;
+}
+
+.marca img {
+    border-radius: 7px;
+}
+
+.publico-nav {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+}
+
+.publico-nav ::deep .item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: rgba(255, 255, 255, 0.85);
+    text-decoration: none;
+    font-weight: 600;
+    padding: 0.45rem 0.6rem;
+    border-radius: 0.6rem;
+    background: transparent;
+    border: 0;
+    font-size: 0.95rem;
+}
+
+.publico-nav ::deep .item:hover,
+.publico-nav ::deep .item.active {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.publico-nav ::deep .item-entrar {
+    background: var(--amarelo);
+    color: var(--noite);
+}
+
+.publico-nav ::deep .item-entrar:hover {
+    background: #ffd468;
+    color: var(--noite);
+}
+
+.publico-conteudo {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 1.25rem 1rem calc(2rem + env(safe-area-inset-bottom));
+}
+
+/* Celular estreito: só ícones no menu, menos "Entrar" */
+@media (max-width: 420px) {
+    .publico-nav ::deep .item:not(.item-entrar) span {
+        display: none;
+    }
+
+    .publico-nav ::deep .item {
+        font-size: 1.15rem;
+    }
+}

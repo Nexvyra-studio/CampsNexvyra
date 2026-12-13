@@ -1,0 +1,13 @@
+@page "/acesso-negado"
+@layout LayoutConta
+@inject NavigationManager Navegacao
+
+@* O login por cookie manda para cá quando a pessoa está logada mas não pode abrir a página.
+   Com a conta única isso quase não acontece; volta para o início. *@
+
+<PageTitle>Redirecionando...</PageTitle>
+<p class="text-center text-muted mb-0">Redirecionando...</p>
+
+@code {
+    protected override void OnInitialized() => Navegacao.NavigateTo("/", forceLoad: true);
+}

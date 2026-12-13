@@ -1,0 +1,121 @@
+@page "/"
+@attribute [Authorize]
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject UsuarioAtual UsuarioAtual
+@inject ArbitroService Arbitros
+
+<PageTitle>Início</PageTitle>
+
+@* Início de todo mundo: o que a pessoa organiza, onde vai jogar e onde vai apitar *@
+
+<AuthorizeView>
+    <CabecalhoPagina Titulo="@($"Olá, {PrimeiroNome(context.User.Identity?.Name)}")" />
+</AuthorizeView>
+
+@if (emAndamento is not null)
+{
+    <ProximoPasso Titulo="@emAndamento.Nome"
+                  Texto="@($"Agora: {StatusCampeonatoTexto.ProximaAcao(emAndamento.Status).ToLowerInvariant()}.")">
+        <a class="btn btn-light btn-lg" href="campeonatos/@emAndamento.Codigo">
+            <i class="bi bi-arrow-right-circle"></i> Continuar este campeonato
+        </a>
+    </ProximoPasso>
+}
+
+@* ---------- Para apitar ---------- *@
+@if (paraApitar.Any())
+{
+    <h2 class="secao-titulo"><i class="bi bi-flag"></i> Para apitar</h2>
+    <div class="row g-3 mb-4">
+        @foreach (var c in paraApitar)
+        {
+            <div class="col-12 col-md-6 col-xl-4">
+                <a class="atalho" href="campeonato/@c.Slug/arbitro">
+                    <span class="atalho-icone"><i class="bi bi-flag"></i></span>
+                    <div>
+                        <strong>@c.Nome</strong>
+                        <span>
+                            @(c.Status == StatusCampeonato.EmAndamento ? "Jogos acontecendo agora" : c.Data is { } d ? $"Dia {d:dd/MM}" : "Aguardando os jogos")
+                        </span>
+                    </div>
+                </a>
+            </div>
+        }
+    </div>
+}
+
+@* ---------- Atalhos ---------- *@
+<h2 class="secao-titulo"><i class="bi bi-lightning-charge"></i> Atalhos</h2>
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-6 col-xl-4">
+        <a class="atalho" href="perto">
+            <span class="atalho-icone"><i class="bi bi-geo-alt"></i></span>
+            <div>
+                <strong>Campeonatos por perto</strong>
+                <span>Encontre um e se inscreva</span>
+            </div>
+        </a>
+    </div>
+    <div class="col-12 col-md-6 col-xl-4">
+        <a class="atalho" href="inscricoes">
+            <span class="atalho-icone"><i class="bi bi-ticket-perforated"></i></span>
+            <div>
+                <strong>Minhas inscrições</strong>
+                <span>@(inscricoesAtivas == 0 ? "Nenhuma no momento" : inscricoesAtivas == 1 ? "1 campeonato para jogar" : $"{inscricoesAtivas} campeonatos para jogar")</span>
+            </div>
+        </a>
+    </div>
+    <div class="col-12 col-md-6 col-xl-4">
+        <a class="atalho" href="campeonatos">
+            <span class="atalho-icone"><i class="bi bi-trophy"></i></span>
+            <div>
+                <strong>Campeonatos que organizo</strong>
+                <span>@(totalCampeonatos == 0 ? "Nenhum ainda" : totalCampeonatos == 1 ? "1 campeonato" : $"{totalCampeonatos} campeonatos")</span>
+            </div>
+        </a>
+    </div>
+    <div class="col-12 col-md-6 col-xl-4">
+        <a class="atalho" href="campeonatos/novo">
+            <span class="atalho-icone"><i class="bi bi-plus-lg"></i></span>
+            <div>
+                <strong>Organizar um campeonato</strong>
+                <span>Leva menos de um minuto</span>
+            </div>
+        </a>
+    </div>
+</div>
+
+@code {
+    private Campeonato? emAndamento;
+    private int totalCampeonatos;
+    private int inscricoesAtivas;
+    private List<CampeonatoParaApitar> paraApitar = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var usuarioCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (usuarioCodigo is null)
+            return;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        // Os que criei e os que ajudo a organizar
+        var meus = db.Campeonatos.AsNoTracking().Where(OrganizacaoService.QuemOrganiza(usuarioCodigo));
+        totalCampeonatos = await meus.CountAsync();
+
+        // O campeonato que organizo mais adiantado (e, no empate, o mais recente)
+        emAndamento = await meus
+            .Where(c => c.Status != StatusCampeonato.Encerrado)
+            .OrderByDescending(c => c.Status)
+            .ThenByDescending(c => c.Codigo)
+            .FirstOrDefaultAsync();
+
+        inscricoesAtivas = await db.Jogadores
+            .CountAsync(j => j.UsuarioCodigo == usuarioCodigo && j.Campeonato.Status != StatusCampeonato.Encerrado);
+
+        paraApitar = await Arbitros.ListarParaApitarAsync(usuarioCodigo.Value);
+    }
+
+    private static string PrimeiroNome(string? nome) =>
+        string.IsNullOrWhiteSpace(nome) ? "" : nome.Trim().Split(' ')[0];
+}

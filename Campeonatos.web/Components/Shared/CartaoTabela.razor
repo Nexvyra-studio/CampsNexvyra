@@ -1,0 +1,70 @@
+@* Cartão com a tabela de chaves e jogos. É desenhado na tela e vira a imagem compartilhada. *@
+<div id="@Id" class="cartao-tabela">
+    <div class="topo">
+        <div class="rotulo">Tabela de jogos</div>
+        <div class="nome">@NomeCampeonato</div>
+        @if (!string.IsNullOrEmpty(Subtitulo))
+        {
+            <div class="subtitulo">@Subtitulo</div>
+        }
+    </div>
+
+    <div class="conteudo">
+        @if (ResultadoPodio is { Count: > 0 })
+        {
+            <div class="resultado">
+                <div class="resultado-titulo">@PremiacaoRegras.TituloResultado(ResultadoPodio)</div>
+                <Podio Lugares="ResultadoPodio" Animar="false" />
+            </div>
+        }
+
+        @foreach (var chave in Chaves)
+        {
+            <div class="chave">
+                <div class="chave-titulo">@chave.Nome</div>
+                <div class="chave-corpo">
+                    <div>
+                        <div class="secao">Duplas</div>
+                        <ol class="duplas">
+                            @foreach (var d in chave.Duplas)
+                            {
+                                <li>@d.Nome</li>
+                            }
+                        </ol>
+                    </div>
+                    <div>
+                        <div class="secao">Jogos</div>
+                        @foreach (var rodada in chave.Jogos.GroupBy(j => j.Rodada).OrderBy(g => g.Key))
+                        {
+                            <div class="rodada">Rodada @rodada.Key</div>
+                            @foreach (var jogo in rodada)
+                            {
+                                <div class="jogo">
+                                    <span>@jogo.DuplaA</span>
+                                    <span class="x">x</span>
+                                    <span>@jogo.DuplaB</span>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(Regras))
+        {
+            <div class="regras">@Regras</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = "cartao-tabela";
+    [Parameter, EditorRequired] public string NomeCampeonato { get; set; } = string.Empty;
+    [Parameter] public string? Subtitulo { get; set; }
+    [Parameter] public string? Regras { get; set; }
+    [Parameter, EditorRequired] public List<Campeonatos.web.Services.ChaveComJogos> Chaves { get; set; } = new();
+
+    // Campeonato encerrado: o pódio aparece no começo da imagem
+    [Parameter] public IReadOnlyList<LugarPodio>? ResultadoPodio { get; set; }
+}

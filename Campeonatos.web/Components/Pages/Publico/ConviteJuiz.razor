@@ -1,0 +1,120 @@
+@page "/campeonato/{Slug}/juiz/{Convite}"
+@layout LayoutConta
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject ArbitroService Arbitros
+@inject UsuarioAtual UsuarioAtual
+
+@* Link de convite de juiz que o organizador manda pelo WhatsApp.
+   Sem login: convida a entrar ou criar a conta (e volta para cá).
+   Logado: aceita com um toque e já pode apitar. Página estática. *@
+
+<PageTitle>Convite de juiz</PageTitle>
+
+@if (campeonato is null)
+{
+    <h1 class="h5 text-center">Convite não encontrado</h1>
+    <p class="text-center text-muted mb-0">Confira se o link está completo ou peça um novo ao organizador.</p>
+}
+else
+{
+    <div class="text-center mb-4">
+        <div class="text-muted small mb-1"><i class="bi bi-flag"></i> Convite para ser juiz</div>
+        <h1 class="h2 mb-1">@campeonato.Nome</h1>
+        <p class="text-muted mb-0">
+            Organizado por @organizadorNome
+            @if (campeonato.DataCampeonato is not null)
+            {
+                <span> · @campeonato.DataCampeonato.Value.ToString("dd/MM/yyyy")</span>
+            }
+        </p>
+    </div>
+
+    @if (usuarioCodigo is null)
+    {
+        <p class="text-center mb-3">Entre na sua conta para aceitar. Se ainda não tem, é grátis e leva um minuto.</p>
+        <div class="d-grid gap-2">
+            <a class="btn btn-primary btn-lg" href="@($"cadastrar?ReturnUrl={Retorno}")"><i class="bi bi-person-plus"></i> Criar conta</a>
+            <a class="btn btn-outline-primary btn-lg" href="@($"entrar?ReturnUrl={Retorno}")"><i class="bi bi-box-arrow-in-right"></i> Já tenho conta</a>
+        </div>
+    }
+    else if (aceito || situacao is SituacaoConvite.JaEJuiz or SituacaoConvite.EOrganizador)
+    {
+        <div class="alert alert-success text-center">
+            <strong class="fs-5">@(situacao == SituacaoConvite.EOrganizador ? "Você é o organizador" : "Você é juiz deste campeonato!")</strong><br />
+            No dia, abra a área do juiz, escolha a quadra e marque os pontos.
+        </div>
+        <div class="d-grid">
+            <a class="btn btn-primary btn-lg" href="campeonato/@campeonato.Slug/arbitro"><i class="bi bi-flag"></i> Abrir área do juiz</a>
+        </div>
+    }
+    else if (situacao == SituacaoConvite.Removido)
+    {
+        <div class="alert alert-warning mb-0">@ArbitroService.MensagemRemovido</div>
+    }
+    else if (situacao == SituacaoConvite.Invalido)
+    {
+        <div class="alert alert-warning mb-0">Este convite não vale mais. Peça um link novo ao organizador.</div>
+    }
+    else if (situacao == SituacaoConvite.Encerrado)
+    {
+        <div class="alert alert-warning mb-0">Este campeonato já foi encerrado.</div>
+    }
+    else
+    {
+        @if (erro is not null)
+        {
+            <div class="alert alert-danger aviso-acao"><i class="bi bi-exclamation-triangle"></i> @erro</div>
+        }
+        <p class="text-center mb-3">Como juiz, você escolhe uma quadra livre e marca os pontos dos jogos pelo celular.</p>
+        <div class="d-grid">
+            <button type="submit" form="form-convite" class="btn btn-primary btn-lg"><i class="bi bi-check2-circle"></i> Aceitar convite</button>
+        </div>
+    }
+
+    @* Fica sempre na página: o Blazor precisa encontrá-lo quando o POST chega *@
+    <form method="post" @formname="aceitar-convite" @onsubmit="AceitarAsync" id="form-convite">
+        <AntiforgeryToken />
+    </form>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+    [Parameter] public string Convite { get; set; } = string.Empty;
+
+    private Campeonato? campeonato;
+    private string organizadorNome = string.Empty;
+    private int? usuarioCodigo;
+    private SituacaoConvite situacao;
+    private bool aceito;
+    private string? erro;
+
+    private string Retorno => Uri.EscapeDataString($"/campeonato/{Slug}/juiz/{Convite}");
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var dados = await db.Campeonatos.AsNoTracking()
+            .Where(c => c.Slug == Slug)
+            .Select(c => new { Campeonato = c, c.Organizador.Nome })
+            .FirstOrDefaultAsync();
+
+        if (dados is null)
+            return;
+
+        campeonato = dados.Campeonato;
+        organizadorNome = dados.Nome;
+
+        usuarioCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (usuarioCodigo is not null)
+            situacao = await Arbitros.VerificarConviteAsync(campeonato, Convite, usuarioCodigo.Value);
+    }
+
+    private async Task AceitarAsync()
+    {
+        if (campeonato is null || usuarioCodigo is null)
+            return;
+
+        erro = await Arbitros.AceitarAsync(campeonato.Codigo, Convite, usuarioCodigo.Value);
+        aceito = erro is null;
+    }
+}

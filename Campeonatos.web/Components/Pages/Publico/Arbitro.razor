@@ -1,0 +1,428 @@
+@page "/campeonato/{Slug}/arbitro"
+@layout LayoutConta
+@attribute [Authorize]
+@using Microsoft.AspNetCore.DataProtection
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject JogoService JogoServico
+@inject ArbitroService Arbitros
+@inject UsuarioAtual UsuarioAtual
+@inject IDataProtectionProvider ProtecaoDados
+
+@* Área do juiz: precisa estar logado e ter aceitado o convite (ou ser o organizador).
+   Estática (cada toque é um envio rápido, sem conexão permanente).
+   O juiz escolhe uma quadra; o celular "lembra" a escolha por um cookie assinado, válido por 18 horas. *@
+
+<PageTitle>Área do juiz</PageTitle>
+
+@if (campeonato is null)
+{
+    <h1 class="h5 text-center">Campeonato não encontrado</h1>
+    <p class="text-center text-muted mb-0">Confira se o link está completo.</p>
+}
+else if (!podeApitar)
+{
+    <h1 class="h2 text-center mb-1">@campeonato.Nome</h1>
+    <div class="alert alert-warning mt-3 mb-0">
+        Você ainda não é juiz deste campeonato. Peça ao organizador o link de convite e aceite com esta conta.
+    </div>
+}
+else
+{
+    @* Formulário de todas as ações (escolher quadra e placar). Fica sempre na página (mesmo vazio)
+       porque o Blazor precisa encontrá-lo quando o envio chega. *@
+    <form method="post" @formname="placar" @onsubmit="ExecutarAsync" data-enhance>
+        <AntiforgeryToken />
+        <input type="hidden" name="estado" value="@Estado" />
+
+        @if (perguntaQuadras is not null)
+        {
+            @* ---------- Começo de fase do mata-mata: quantas quadras? ---------- *@
+            <div class="alert alert-warning">
+                <div class="fw-semibold mb-1">@perguntaQuadras.NomeFase: quantas quadras?</div>
+                <div class="small mb-2">
+                    Vão continuar com @perguntaQuadras.QuadrasAtivas quadras? Com 1 quadra, todos os telões mostram o mesmo placar.
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    @for (var n = perguntaQuadras.QuadrasAtivas; n >= 1; n--)
+                    {
+                        <button type="submit" name="comando" value="quadras:@n" class="btn btn-sm @(n == 1 ? "btn-primary" : "btn-outline-primary")">
+                            @(n == perguntaQuadras.QuadrasAtivas ? $"Continuar com {n}" : n == 1 ? "Só 1 quadra" : $"Usar {n}")
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (quadra is null)
+        {
+            @* ---------- Escolher a quadra ---------- *@
+            <h1 class="h2 text-center mb-1">@campeonato.Nome</h1>
+            <p class="text-center text-muted mb-4">Área do juiz: escolha a quadra em que você vai apitar</p>
+
+            @if (erro is not null)
+            {
+                <div class="alert alert-danger">@erro</div>
+            }
+
+            @if (campeonato.Status != StatusCampeonato.EmAndamento)
+            {
+                <div class="alert alert-info mb-0">
+                    @(campeonato.Status == StatusCampeonato.Encerrado
+                        ? "Este campeonato já foi encerrado."
+                        : "Os jogos ainda não começaram. Volte aqui no dia do campeonato.")
+                </div>
+            }
+            else if (!quadras.Any())
+            {
+                <div class="text-center text-muted py-3">O organizador ainda não criou as quadras.</div>
+                <div class="d-grid">
+                    <button type="submit" name="comando" value="atualizar" data-auto-atualizar="5" class="btn btn-outline-primary btn-lg">Atualizar</button>
+                </div>
+            }
+            else
+            {
+                <div class="d-grid gap-2">
+                    @foreach (var q in quadras)
+                    {
+                        <button type="submit" name="comando" value="quadra:@q.Quadra.Codigo" class="btn btn-outline-primary btn-lg d-flex justify-content-between align-items-center text-start">
+                            <span>
+                                <span class="fw-semibold">@q.Quadra.Nome</span><br />
+                                <span class="small text-muted">@(q.Jogo is null ? "Sem jogo agora" : $"{q.Jogo.NomeA} x {q.Jogo.NomeB}")</span>
+                            </span>
+                            <span class="badge @(q.Jogo is null ? "status-rascunho" : q.Jogo.Comecou ? "status-andamento" : "status-inscricoes")">
+                                @(q.Jogo is null ? "Livre" : q.Jogo.Comecou ? "Jogando" : "Próximo jogo")
+                            </span>
+                        </button>
+                    }
+                    <button type="submit" name="comando" value="atualizar" data-auto-atualizar="5" class="btn btn-link">Atualizar</button>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <div class="fw-bold fs-5">@quadra.Nome</div>
+                    <div class="small text-muted">@campeonato.Nome</div>
+                </div>
+                <button type="submit" name="comando" value="sair" class="btn btn-sm btn-outline-secondary">Trocar de quadra</button>
+            </div>
+
+            @if (resultadoAnterior is not null)
+            {
+                <div class="alert alert-success text-center">@resultadoAnterior</div>
+            }
+            @if (erro is not null)
+            {
+                <div class="alert alert-danger">@erro</div>
+            }
+
+            @if (jogo is null)
+            {
+                @* ---------- Sem jogo ---------- *@
+                <div class="text-center text-muted py-4">
+                    <div class="fs-5 mb-1">Nenhum jogo nesta quadra agora</div>
+                    <div class="small">Aguarde: o próximo jogo aparece aqui.</div>
+                </div>
+                <div class="d-grid">
+                    <button type="submit" name="comando" value="atualizar" data-auto-atualizar="5" class="btn btn-outline-primary btn-lg">Atualizar</button>
+                </div>
+            }
+            else if (!jogo.Comecou && escolhendoJogo)
+            {
+                @* ---------- Escolher outro jogo (entre os próximos da fila) ---------- *@
+                <div class="text-center mb-3">
+                    <div class="fw-semibold">Qual jogo vai acontecer nesta quadra?</div>
+                    <div class="small text-muted">Só aparecem os próximos da fila e sem dupla jogando em outra quadra.</div>
+                </div>
+                <div class="d-grid gap-2">
+                    <button type="submit" name="comando" value="manter" class="btn btn-primary text-start">
+                        <span class="small d-block opacity-75">Manter o atual · @jogo.DescricaoCurta</span>
+                        @jogo.NomeA <span class="opacity-75">x</span> @jogo.NomeB
+                    </button>
+                    @foreach (var opcao in opcoesJogo)
+                    {
+                        <button type="submit" name="comando" value="trocar:@opcao.Partida.Codigo" class="btn btn-outline-primary text-start">
+                            <span class="small d-block text-muted">@opcao.DescricaoCurta</span>
+                            @opcao.NomeA <span class="text-muted">x</span> @opcao.NomeB
+                        </button>
+                    }
+                    @if (!opcoesJogo.Any())
+                    {
+                        <div class="small text-muted text-center">Nenhum outro jogo disponível agora.</div>
+                    }
+                </div>
+            }
+            else if (!jogo.Comecou)
+            {
+                @* ---------- Próximo jogo ---------- *@
+                <div class="text-center mb-3">
+                    <div class="small text-muted">Próximo jogo · @jogo.Descricao</div>
+                    <div class="fs-5 fw-semibold mt-2">@jogo.NomeA</div>
+                    <div class="text-muted">x</div>
+                    <div class="fs-5 fw-semibold">@jogo.NomeB</div>
+                    <div class="small text-muted mt-2">@Regras</div>
+                </div>
+                <div class="d-grid gap-2">
+                    <button type="submit" name="comando" value="iniciar" class="btn btn-success btn-lg"><i class="bi bi-play-fill"></i> Começar jogo</button>
+                    <button type="submit" name="comando" value="opcoes" class="btn btn-outline-primary"><i class="bi bi-arrow-left-right"></i> Escolher outro jogo</button>
+                    <button type="submit" name="comando" value="atualizar" data-auto-atualizar="5" class="btn btn-outline-secondary">Atualizar</button>
+                </div>
+            }
+            else if (jogo.SetAtual is { } set)
+            {
+                @* ---------- Placar ---------- *@
+                <div class="text-center small text-muted mb-2">
+                    Set @set.Numero · até @jogo.PontosDoSet pontos
+                    @if (jogo.Fase.MelhorDe > 1)
+                    {
+                        <span> · Sets @jogo.SetsA x @jogo.SetsB</span>
+                    }
+                </div>
+
+                <div class="placar-lado mb-2">
+                    <div class="placar-nome">@jogo.NomeA</div>
+                    <div class="placar-pontos">@set.PontosDuplaA</div>
+                    <button type="submit" name="comando" value="A+" class="btn btn-primary placar-mais">+1</button>
+                    <button type="submit" name="comando" value="A-" class="btn btn-link btn-sm placar-menos" disabled="@(set.PontosDuplaA == 0)">tirar 1 ponto</button>
+                </div>
+
+                <div class="placar-lado mb-3">
+                    <div class="placar-nome">@jogo.NomeB</div>
+                    <div class="placar-pontos">@set.PontosDuplaB</div>
+                    <button type="submit" name="comando" value="B+" class="btn btn-danger placar-mais">+1</button>
+                    <button type="submit" name="comando" value="B-" class="btn btn-link btn-sm placar-menos" disabled="@(set.PontosDuplaB == 0)">tirar 1 ponto</button>
+                </div>
+
+                @if (jogo.VencedorSetAtual is { } lado)
+                {
+                    <div class="alert alert-warning text-center mb-2">
+                        Set para <strong>@(lado == 'A' ? jogo.NomeA : jogo.NomeB)</strong>
+                    </div>
+                    <div class="d-grid mb-2">
+                        <button type="submit" name="comando" value="encerrarset" class="btn btn-warning btn-lg fw-bold">Encerrar set</button>
+                    </div>
+                }
+
+                @if (jogo.Sets.Count > 1)
+                {
+                    <div class="small text-muted text-center">
+                        @foreach (var s in jogo.Sets.Where(s => s.Numero < set.Numero))
+                        {
+                            <span class="me-2">Set @s.Numero: @s.PontosDuplaA x @s.PontosDuplaB</span>
+                        }
+                    </div>
+                }
+            }
+        }
+    </form>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+
+    [SupplyParameterFromForm(FormName = "placar", Name = "comando")] private string? Comando { get; set; }
+    [SupplyParameterFromForm(FormName = "placar", Name = "estado")] private string? EstadoEnviado { get; set; }
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    private Campeonato? campeonato;
+    private bool podeApitar;
+    private int usuarioCodigo;
+    private List<QuadraPainel> quadras = new();
+    private Quadra? quadra;
+    private PerguntaQuadras? perguntaQuadras;
+    private bool escolhendoJogo;
+    private List<JogoAoVivo> opcoesJogo = new();
+    private JogoAoVivo? jogo;
+    private string? erro;
+    private string? resultadoAnterior;
+
+    // Placar que o árbitro está vendo: "partida:set:pontosA:pontosB"
+    private string Estado => jogo?.SetAtual is { } s
+        ? $"{jogo.Partida.Codigo}:{s.Numero}:{s.PontosDuplaA}:{s.PontosDuplaB}"
+        : jogo is not null ? $"{jogo.Partida.Codigo}:0:0:0" : "";
+
+    private string Regras => jogo is null ? "" :
+        $"Sets de {jogo.Fase.PontosPorSet} pontos" +
+        (jogo.Fase.MelhorDe > 1 ? $", melhor de {jogo.Fase.MelhorDe} (set decisivo até {PlacarRegras.PontosDoSet(jogo.Fase, jogo.Fase.MelhorDe)})" : ", 1 set") +
+        (jogo.Fase.DiferencaMinima ? ", vantagem de 2" : "");
+
+    private string NomeCookie => $"arbitro-{campeonato!.Codigo}";
+
+    private ITimeLimitedDataProtector Protetor =>
+        ProtecaoDados.CreateProtector("Campeonatos.Arbitro").ToTimeLimitedDataProtector();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        campeonato = await db.Campeonatos.AsNoTracking().FirstOrDefaultAsync(c => c.Slug == Slug);
+        if (campeonato is null)
+            return;
+
+        // Confere a permissão em todo envio: se o organizador remover o juiz, ele perde o acesso na hora
+        usuarioCodigo = await UsuarioAtual.ObterCodigoAsync() ?? 0;
+        podeApitar = usuarioCodigo > 0 && await Arbitros.PodeApitarAsync(campeonato.Codigo, usuarioCodigo);
+        if (!podeApitar)
+            return;
+
+        // Garante que nenhuma quadra fica parada com jogo esperando na fila
+        if (campeonato.Status == StatusCampeonato.EmAndamento)
+        {
+            await JogoServico.PreencherQuadrasAsync(campeonato.Codigo);
+            perguntaQuadras = await JogoServico.ObterPerguntaQuadrasAsync(campeonato.Codigo);
+        }
+
+        quadra = await LerCookieAsync();
+        if (quadra is not null)
+            jogo = await JogoServico.ObterJogoDaQuadraAsync(quadra.Codigo);
+        else
+            quadras = await JogoServico.ListarQuadrasAsync(campeonato.Codigo);
+    }
+
+    private async Task EscolherQuadraAsync(int quadraCodigo)
+    {
+        var encontrada = await JogoServico.ObterQuadraAsync(campeonato!.Codigo, quadraCodigo);
+        if (encontrada is null)
+        {
+            erro = "Quadra não encontrada.";
+            quadras = await JogoServico.ListarQuadrasAsync(campeonato.Codigo);
+            return;
+        }
+
+        // O cookie vale só para esta pessoa, neste campeonato e nesta quadra
+        var valor = Protetor.Protect($"{campeonato.Codigo}:{encontrada.Codigo}:{usuarioCodigo}", TimeSpan.FromHours(18));
+        HttpContext.Response.Cookies.Append(NomeCookie, valor, new CookieOptions
+        {
+            HttpOnly = true,
+            IsEssential = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = HttpContext.Request.IsHttps,
+            Expires = DateTimeOffset.UtcNow.AddHours(18)
+        });
+
+        quadra = encontrada;
+        jogo = await JogoServico.ObterJogoDaQuadraAsync(quadra.Codigo);
+    }
+
+    private async Task ExecutarAsync()
+    {
+        if (!podeApitar)
+            return;
+
+        // Resposta da pergunta do mata-mata ("quadras:2" = continuar/usar 2 quadras)
+        if ((Comando ?? "").StartsWith("quadras:") && int.TryParse(Comando!["quadras:".Length..], out var quantidadeQuadras)
+            && perguntaQuadras is not null)
+        {
+            erro = await JogoServico.ResponderQuadrasAsync(campeonato!.Codigo, perguntaQuadras.FaseCodigo, quantidadeQuadras);
+            perguntaQuadras = await JogoServico.ObterPerguntaQuadrasAsync(campeonato.Codigo);
+
+            // A quadra deste juiz pode ter sido desligada: aí ele escolhe outra
+            if (quadra is not null)
+                quadra = await JogoServico.ObterQuadraAsync(campeonato.Codigo, quadra.Codigo);
+            if (quadra is null)
+            {
+                HttpContext.Response.Cookies.Delete(NomeCookie);
+                jogo = null;
+                quadras = await JogoServico.ListarQuadrasAsync(campeonato.Codigo);
+            }
+            else
+            {
+                jogo = await JogoServico.ObterJogoDaQuadraAsync(quadra.Codigo);
+            }
+            return;
+        }
+
+        if (quadra is null)
+        {
+            // Ainda escolhendo a quadra: "quadra:5" escolhe, "atualizar" só recarrega a lista
+            if ((Comando ?? "").StartsWith("quadra:") && int.TryParse(Comando!["quadra:".Length..], out var quadraCodigo))
+                await EscolherQuadraAsync(quadraCodigo);
+            return;
+        }
+
+        if (Comando == "sair")
+        {
+            HttpContext.Response.Cookies.Delete(NomeCookie);
+            quadra = null;
+            jogo = null;
+            quadras = await JogoServico.ListarQuadrasAsync(campeonato!.Codigo);
+            return;
+        }
+
+        // O placar que o árbitro estava vendo quando tocou no botão
+        var partes = (EstadoEnviado ?? "").Split(':');
+        int Parte(int i) => int.TryParse(partes.ElementAtOrDefault(i), out var v) ? v : -1;
+        var partidaCodigo = Parte(0);
+        var numeroSet = Parte(1);
+        var pontosA = Parte(2);
+        var pontosB = Parte(3);
+
+        // Juiz trocando o jogo da quadra por um dos próximos da fila
+        if ((Comando ?? "").StartsWith("trocar:") && int.TryParse(Comando!["trocar:".Length..], out var novaPartida))
+        {
+            erro = await JogoServico.TrocarJogoAsync(campeonato!.Codigo, quadra.Codigo, novaPartida, pertoDoInicio: true);
+            jogo = await JogoServico.ObterJogoDaQuadraAsync(quadra.Codigo);
+            return;
+        }
+
+        switch (Comando)
+        {
+            case "opcoes":
+                if (jogo is not null && !jogo.Comecou)
+                {
+                    opcoesJogo = await JogoServico.ListarOpcoesDoJuizAsync(campeonato!.Codigo, quadra.Codigo);
+                    escolhendoJogo = true;
+                }
+                break;
+            case "iniciar":
+                await JogoServico.IniciarAsync(quadra.Codigo, partidaCodigo);
+                break;
+            case "A+":
+            case "A-":
+            case "B+":
+            case "B-":
+                await JogoServico.MarcarPontoAsync(quadra.Codigo, partidaCodigo, numeroSet, pontosA, pontosB,
+                    Comando[0], Comando[1] == '+' ? 1 : -1);
+                break;
+            case "encerrarset":
+                var antes = jogo;
+                var resultado = await JogoServico.EncerrarSetAsync(quadra.Codigo, partidaCodigo, numeroSet, pontosA, pontosB);
+                if (resultado == "fim" && antes?.SetAtual is { } ultimo)
+                {
+                    var venceuA = ultimo.PontosDuplaA > ultimo.PontosDuplaB;
+                    resultadoAnterior = $"Jogo encerrado! Venceu {(venceuA ? antes.NomeA : antes.NomeB)}.";
+                }
+                else if (resultado is not null && resultado != "fim")
+                {
+                    erro = resultado;
+                }
+                break;
+        }
+
+        jogo = await JogoServico.ObterJogoDaQuadraAsync(quadra.Codigo);
+    }
+
+    private async Task<Quadra?> LerCookieAsync()
+    {
+        if (!HttpContext.Request.Cookies.TryGetValue(NomeCookie, out var valor) || string.IsNullOrEmpty(valor))
+            return null;
+
+        try
+        {
+            var partes = Protetor.Unprotect(valor).Split(':');
+            if (int.Parse(partes[0]) != campeonato!.Codigo)
+                return null;
+
+            // Cookie de outra pessoa (ex.: celular emprestado) não vale
+            if (int.Parse(partes[2]) != usuarioCodigo)
+                return null;
+
+            return await JogoServico.ObterQuadraAsync(campeonato.Codigo, int.Parse(partes[1]));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+}

@@ -1,0 +1,318 @@
+@page "/campeonatos/{Codigo:int}/quadras"
+@rendermode InteractiveServer
+@implements IDisposable
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject UsuarioAtual UsuarioAtual
+@inject JogoService JogoServico
+@inject MataMataService MataMataServico
+@inject NavigationManager Navegacao
+@inject OrganizacaoService Organizacao
+
+<PageTitle>Quadras e juízes</PageTitle>
+
+@if (carregando)
+{
+    <p>Carregando...</p>
+}
+else if (campeonato is null)
+{
+    <div class="alert alert-warning">Campeonato não encontrado.</div>
+    <a class="btn btn-outline-secondary" href="campeonatos">Voltar para meus campeonatos</a>
+}
+else
+{
+    <CabecalhoPagina Titulo="Quadras e juízes" VoltarLink="@($"campeonatos/{Codigo}")" VoltarTexto="@campeonato.Nome" />
+
+    <PerguntaQuadrasMataMata CampeonatoCodigo="Codigo" Respondida="QuadrasAlteradasAsync" />
+
+    @if (mensagem is not null)
+    {
+        <div class="alert aviso-acao @(mensagemErro ? "alert-danger" : "alert-success")" role="status">
+            <i class="bi @(mensagemErro ? "bi-exclamation-triangle" : "bi-check2-circle")"></i> @mensagem
+        </div>
+    }
+
+    @if (campeonato.Status == StatusCampeonato.Encerrado)
+    {
+        <div class="alert alert-success">O campeonato foi encerrado. Veja o resultado em <a href="campeonatos/@Codigo/chaves">Chaves e jogos</a>.</div>
+    }
+    else if (campeonato.Status != StatusCampeonato.EmAndamento)
+    {
+        <EstadoVazio Icone="bi-grid-3x3-gap" Titulo="Ainda não há jogos" Texto="Sorteie as chaves primeiro.">
+            <a class="btn btn-primary" href="campeonatos/@Codigo/chaves"><i class="bi bi-shuffle"></i> Ir para o sorteio</a>
+        </EstadoVazio>
+    }
+    else
+    {
+        @* ---------- Quantidade ---------- *@
+        <div class="card shadow-sm mb-3" id="quadras-quantidade">
+            <div class="card-body">
+                <h2 class="secao-titulo"><i class="bi bi-grid-3x3-gap"></i> Quantas quadras vão ser usadas?</h2>
+                <div class="d-flex gap-2">
+                    <input type="number" id="campo-quantidade" class="form-control" inputmode="numeric" min="1" max="20" style="max-width: 120px" @bind="quantidade" />
+                    <button type="button" id="botao-criar-quadras" class="btn btn-primary" @onclick="SalvarQuantidadeAsync">@(quadras.Any() ? "Atualizar" : "Criar quadras")</button>
+                </div>
+            </div>
+        </div>
+
+        @if (quadras.Any())
+        {
+            <div class="card shadow-sm mb-3" id="juizes-aviso">
+                <div class="card-body">
+                    <h2 class="secao-titulo"><i class="bi bi-flag"></i> Juízes</h2>
+                    <p class="small text-muted mb-2">
+                        Os juízes convidados entram com a própria conta na área do juiz e escolhem a quadra.
+                        Para convidar ou remover, use o quadro Juízes na página do campeonato.
+                    </p>
+                    <div class="d-grid gap-2 d-sm-flex">
+                        <a class="btn btn-outline-primary" href="campeonatos/@Codigo#juizes"><i class="bi bi-person-plus"></i> Convidar juízes</a>
+                        <a class="btn btn-outline-secondary" target="_blank" href="campeonato/@campeonato.Slug/arbitro"><i class="bi bi-flag"></i> Apitar eu mesmo</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-3" id="telao">
+                <div class="card-body">
+                    <h2 class="secao-titulo"><i class="bi bi-tv"></i> Telão</h2>
+                    <div class="d-grid gap-2 d-sm-flex">
+                        <a class="btn btn-primary" target="_blank" href="campeonato/@campeonato.Slug/telao"><i class="bi bi-tv"></i> Abrir telão</a>
+                        @if (quadras.Count > 1)
+                        {
+                            <a class="btn btn-outline-primary" target="_blank" href="campeonato/@campeonato.Slug/telao?quadra=todas"><i class="bi bi-grid"></i> Telão com todas as quadras</a>
+                        }
+                    </div>
+                    <input class="form-control form-control-sm mt-2" readonly value="@($"{Navegacao.BaseUri}campeonato/{campeonato.Slug}/telao")" />
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="secao-titulo mb-0"><i class="bi bi-broadcast"></i> Ao vivo</h2>
+                <small class="text-muted">atualiza a cada 10 s</small>
+            </div>
+
+            <div class="row g-3 mb-4" id="quadras-ao-vivo">
+                @foreach (var q in quadras)
+                {
+                    var quadra = q;
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <div class="card shadow-sm h-100">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <h5 class="card-title mb-0">@quadra.Quadra.Nome</h5>
+                                    <span class="badge @CorQuadra(quadra)">@TextoQuadra(quadra)</span>
+                                </div>
+
+                                @* Jogo atual *@
+                                @if (quadra.Jogo is { } jogo)
+                                {
+                                    <div class="small text-muted">@jogo.Descricao</div>
+                                    <div class="d-flex justify-content-between align-items-center py-1">
+                                        <span class="text-break">@jogo.NomeA</span>
+                                        <strong class="placar-mini numero ms-2">@(jogo.SetAtual?.PontosDuplaA ?? 0)</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center py-1 border-top">
+                                        <span class="text-break">@jogo.NomeB</span>
+                                        <strong class="placar-mini numero ms-2">@(jogo.SetAtual?.PontosDuplaB ?? 0)</strong>
+                                    </div>
+                                    @if (jogo.Comecou && jogo.Fase.MelhorDe > 1)
+                                    {
+                                        <div class="small text-muted">Set @jogo.SetAtual?.Numero · sets @jogo.SetsA x @jogo.SetsB</div>
+                                    }
+
+                                    @if (!jogo.Comecou && fila.Any())
+                                    {
+                                        <select class="form-select form-select-sm mt-2" @onchange="e => TrocarAsync(quadra.Quadra.Codigo, e.Value?.ToString())">
+                                            <option value="">Trocar por outro jogo...</option>
+                                            @foreach (var f in fila)
+                                            {
+                                                <option value="@f.Partida.Codigo">@f.DescricaoCurta: @f.NomeA x @f.NomeB</option>
+                                            }
+                                        </select>
+                                    }
+                                }
+                                else
+                                {
+                                    <p class="text-muted mb-0">Sem jogo no momento.</p>
+                                }
+
+                                <div class="border-top mt-3 pt-2 d-grid">
+                                    <a class="btn btn-outline-secondary btn-sm" target="_blank" href="campeonato/@campeonato.Slug/telao?quadra=@quadra.Quadra.Codigo"><i class="bi bi-tv"></i> Telão desta quadra</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            @* ---------- Fila ---------- *@
+            <div class="card shadow-sm mb-3">
+                <div class="card-body">
+                    <h2 class="secao-titulo"><i class="bi bi-hourglass-split"></i> Próximos jogos <span class="numero text-muted">@fila.Count</span></h2>
+                    @if (!fila.Any())
+                    {
+                        <p class="text-muted mb-0">Nenhum jogo esperando quadra.</p>
+                    }
+                    else
+                    {
+                        <ol class="mb-0 ps-3">
+                            @foreach (var f in fila.Take(15))
+                            {
+                                <li class="py-1 small"><span class="text-muted">@f.DescricaoCurta:</span> @f.NomeA x @f.NomeB</li>
+                            }
+                        </ol>
+                        @if (fila.Count > 15)
+                        {
+                            <div class="small text-muted mt-1">e mais @(fila.Count - 15)...</div>
+                        }
+                    }
+                </div>
+            </div>
+        }
+    }
+}
+
+@code {
+    [Parameter] public int Codigo { get; set; }
+
+    private Campeonato? campeonato;
+    private bool carregando = true;
+    private string? mensagem;
+    private bool mensagemErro;
+    private int quantidade = 2;
+
+    private List<QuadraPainel> quadras = new();
+    private List<JogoAoVivo> fila = new();
+
+    private Timer? atualizador;
+    private int atualizando;   // 1 enquanto uma atualização está rodando
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var organizadorCodigo = await UsuarioAtual.ObterCodigoAsync();
+        await using var db = await DbFactory.CreateDbContextAsync();
+        campeonato = await db.Campeonatos.AsNoTracking()
+            .Where(OrganizacaoService.QuemOrganiza(organizadorCodigo))
+            .FirstOrDefaultAsync(c => c.Codigo == Codigo);
+
+        if (campeonato is not null)
+        {
+            // Se a fase de grupos já acabou, garante que o mata-mata foi montado
+            await MataMataServico.VerificarAsync(Codigo);
+            campeonato = await db.Campeonatos.AsNoTracking().FirstAsync(c => c.Codigo == Codigo);
+            await CarregarQuadrasAsync();
+            if (quadras.Any())
+                quantidade = quadras.Count;
+        }
+
+        carregando = false;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // Placar das quadras atualiza sozinho enquanto a tela está aberta
+        if (firstRender && campeonato is not null)
+        {
+            atualizador = new Timer(async _ =>
+            {
+                // A anterior ainda não terminou (banco lento): pula esta vez em vez de acumular
+                if (Interlocked.Exchange(ref atualizando, 1) == 1)
+                    return;
+
+                try
+                {
+                    await InvokeAsync(async () =>
+                    {
+                        await CarregarQuadrasAsync();
+                        StateHasChanged();
+                    });
+                }
+                catch
+                {
+                    // Falhou uma vez (rede/banco): a próxima tenta de novo
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref atualizando, 0);
+                }
+            }, null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
+        }
+    }
+
+    private async Task CarregarQuadrasAsync()
+    {
+        quadras = await JogoServico.ListarQuadrasAsync(Codigo);
+        fila = await JogoServico.ListarFilaAsync(Codigo);
+    }
+
+    // Respondeu a pergunta do mata-mata: o número de quadras mudou
+    private async Task QuadrasAlteradasAsync()
+    {
+        await CarregarQuadrasAsync();
+        quantidade = quadras.Count;
+    }
+
+    private async Task SalvarQuantidadeAsync()
+    {
+        if (!await PodeMexerAsync())
+            return;
+
+        var erro = await JogoServico.DefinirQuantidadeAsync(Codigo, quantidade);
+        if (erro is not null)
+        {
+            Avisar(erro, erro: true);
+            return;
+        }
+
+        await CarregarQuadrasAsync();
+        Avisar("Quadras atualizadas e jogos distribuídos.");
+    }
+
+    private async Task TrocarAsync(int quadraCodigo, string? valor)
+    {
+        if (!int.TryParse(valor, out var partidaCodigo))
+            return;
+
+        if (!await PodeMexerAsync())
+            return;
+
+        var erro = await JogoServico.TrocarJogoAsync(Codigo, quadraCodigo, partidaCodigo);
+        await CarregarQuadrasAsync();
+        if (erro is not null)
+            Avisar(erro, erro: true);
+        else
+            Avisar("Jogo trocado. O anterior voltou para a fila.");
+    }
+
+    private static string TextoQuadra(QuadraPainel q) => q.Jogo switch
+    {
+        null => "Livre",
+        { Comecou: true } => "Jogando",
+        _ => "Próximo jogo"
+    };
+
+    private static string CorQuadra(QuadraPainel q) => q.Jogo switch
+    {
+        null => "status-rascunho",
+        { Comecou: true } => "status-andamento",
+        _ => "status-inscricoes"
+    };
+
+    // Antes de gravar: confere de novo no banco se ainda organiza este campeonato
+    // (quem foi tirado da organização com a página aberta não consegue mais mexer)
+    private async Task<bool> PodeMexerAsync()
+    {
+        if (await Organizacao.AindaOrganizaAsync(Codigo))
+            return true;
+
+        Navegacao.NavigateTo("campeonatos?semacesso=true");
+        return false;
+    }
+
+    private void Avisar(string texto, bool erro = false)
+    {
+        mensagem = texto;
+        mensagemErro = erro;
+    }
+
+    public void Dispose() => atualizador?.Dispose();
+}

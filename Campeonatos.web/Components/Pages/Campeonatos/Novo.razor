@@ -1,0 +1,261 @@
+@page "/campeonatos/novo"
+@rendermode InteractiveServer
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject UsuarioAtual UsuarioAtual
+@inject NavigationManager Navegacao
+@inject TutorialService Tutorial
+@inject MunicipioService Municipios
+
+<PageTitle>Novo campeonato</PageTitle>
+
+<CabecalhoPagina Titulo="Novo campeonato" VoltarLink="campeonatos" VoltarTexto="Que organizo" />
+
+@if (erro is not null)
+{
+    <div class="alert alert-danger aviso-acao"><i class="bi bi-exclamation-triangle"></i> @erro</div>
+}
+
+<EditForm Model="formulario" OnValidSubmit="SalvarAsync" class="formulario-etapas" id="form-novo">
+    <DataAnnotationsValidator />
+
+    @* ---------- 1. Sobre ---------- *@
+    <section class="card mb-3">
+        <div class="card-body">
+            <h2 class="secao-titulo"><span class="numero-secao">1</span> Sobre o campeonato</h2>
+
+            <div class="mb-3" id="campo-nome">
+                <label class="form-label" for="nome">Nome</label>
+                <InputText id="nome" class="form-control" placeholder="Ex.: Torneio de Verão 2026" @bind-Value="formulario.Nome" @bind-Value:after="AtualizarSlug" />
+                <ValidationMessage For="() => formulario.Nome" />
+            </div>
+
+            <div id="campo-modalidade">
+            <label class="form-label">Modalidade</label>
+            <InputRadioGroup @bind-Value="formulario.Modalidade">
+                <div class="opcoes-modalidade">
+                    <label class="opcao @(formulario.Modalidade == Modalidade.Areia ? "marcada" : "")">
+                        <InputRadio Value="Modalidade.Areia" class="visually-hidden" />
+                        <i class="bi bi-sun"></i>
+                        <span>Areia</span>
+                    </label>
+                    <label class="opcao @(formulario.Modalidade == Modalidade.Quadra ? "marcada" : "")">
+                        <InputRadio Value="Modalidade.Quadra" class="visually-hidden" />
+                        <i class="bi bi-building"></i>
+                        <span>Quadra</span>
+                    </label>
+                </div>
+            </InputRadioGroup>
+            </div>
+        </div>
+    </section>
+
+    @* ---------- 2. Local ---------- *@
+    <section class="card mb-3">
+        <div class="card-body">
+            <h2 class="secao-titulo"><span class="numero-secao">2</span> Onde vai ser</h2>
+            <div id="campo-local">
+                <SeletorCidade @bind-Uf="formulario.Uf" @bind-Cidade="formulario.Cidade" />
+                <ValidationMessage For="() => formulario.Uf" />
+                <ValidationMessage For="() => formulario.Cidade" />
+            </div>
+            <div class="mb-1 mt-2">
+                <label class="form-label" for="local">Local <span class="text-muted">(opcional)</span></label>
+                <InputText id="local" class="form-control" maxlength="150" placeholder="Ex.: Arena Beira-Mar, quadras 1 e 2" @bind-Value="formulario.Local" />
+                <ValidationMessage For="() => formulario.Local" />
+            </div>
+            <div class="form-text"><i class="bi bi-geo-alt"></i> Aparece em <em>Campeonatos por perto</em></div>
+        </div>
+    </section>
+
+    @* ---------- 3. Datas ---------- *@
+    <section class="card mb-3">
+        <div class="card-body">
+            <h2 class="secao-titulo"><span class="numero-secao">3</span> Datas</h2>
+            <div class="row">
+                <div class="col-12 col-sm-6 mb-3" id="campo-data">
+                    <label class="form-label" for="data">Dia do campeonato</label>
+                    <InputDate id="data" class="form-control" @bind-Value="formulario.DataCampeonato" />
+                    <ValidationMessage For="() => formulario.DataCampeonato" />
+                </div>
+                <div class="col-12 col-sm-6 mb-3" id="campo-limite">
+                    <label class="form-label" for="limite">Inscrições até</label>
+                    <InputDate id="limite" class="form-control" @bind-Value="formulario.DataLimiteInscricao" />
+                    <ValidationMessage For="() => formulario.DataLimiteInscricao" />
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @* ---------- 4. Formato ---------- *@
+    <section class="card mb-3">
+        <div class="card-body">
+            <h2 class="secao-titulo"><span class="numero-secao">4</span> Formato das chaves</h2>
+            <div class="row">
+                <div class="col-6 mb-3" id="campo-porchave">
+                    <label class="form-label" for="porchave">Duplas por chave</label>
+                    <InputNumber id="porchave" class="form-control" inputmode="numeric" @bind-Value="formulario.DuplasPorChave" />
+                    <ValidationMessage For="() => formulario.DuplasPorChave" />
+                </div>
+                <div class="col-6 mb-3" id="campo-classificados">
+                    <label class="form-label" for="classificados">Classificam por chave</label>
+                    <InputNumber id="classificados" class="form-control" inputmode="numeric" @bind-Value="formulario.ClassificadosPorChave" />
+                    <ValidationMessage For="() => formulario.ClassificadosPorChave" />
+                </div>
+            </div>
+            @if (ExplicacaoFormato is { Length: > 0 })
+            {
+                <div class="chips-info"><span><i class="bi bi-arrow-repeat"></i> @ExplicacaoFormato</span></div>
+            }
+        </div>
+    </section>
+
+    @* ---------- 5. Premiação ---------- *@
+    <section class="card mb-4" id="campo-premiacao">
+        <div class="card-body">
+            <h2 class="secao-titulo"><span class="numero-secao">5</span> Premiação</h2>
+            <EscolhaPremiacao MostrarDivisoes="true" @bind-Divisoes="formulario.Divisoes"
+                              @bind-Lugares="formulario.LugaresPremiados" @bind-DisputaTerceiro="formulario.DisputaTerceiro" />
+            <div class="form-text mt-2"><i class="bi bi-pencil"></i> Dá para mudar depois</div>
+        </div>
+    </section>
+
+    @* No celular os botões ocupam a largura toda; no computador ficam lado a lado *@
+    <div class="d-grid gap-2 d-lg-flex">
+        <button type="submit" id="botao-criar" class="btn btn-primary btn-lg" disabled="@salvando">
+            @if (salvando)
+            {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <span>Criando...</span>
+            }
+            else
+            {
+                <i class="bi bi-check2-circle"></i> <span>Criar campeonato</span>
+            }
+        </button>
+        <a class="btn btn-outline-secondary btn-lg" href="campeonatos">Cancelar</a>
+    </div>
+</EditForm>
+
+@code {
+    private CampeonatoFormulario formulario = new();
+
+    // Explica em palavras o que os números do formato significam
+    private string ExplicacaoFormato
+    {
+        get
+        {
+            var porChave = formulario.DuplasPorChave;
+            var classificam = formulario.ClassificadosPorChave;
+            if (porChave < 2 || classificam < 1)
+                return "";
+
+            var jogos = porChave - 1;
+            return $"{jogos} {(jogos == 1 ? "jogo" : "jogos")} por dupla nos grupos";
+        }
+    }
+    private string slugPrevia = string.Empty;
+    private string? erro;
+    private bool salvando;
+
+    private void AtualizarSlug()
+    {
+        slugPrevia = SlugGerador.Gerar(formulario.Nome);
+    }
+
+    private async Task SalvarAsync()
+    {
+        erro = null;
+
+        if (formulario.ClassificadosPorChave >= formulario.DuplasPorChave)
+        {
+            erro = "O número de classificados precisa ser menor que o número de duplas por chave.";
+            return;
+        }
+
+        if (formulario.DataLimiteInscricao < Relogio.Hoje)
+        {
+            erro = "A data limite de inscrição não pode estar no passado.";
+            return;
+        }
+
+        if (formulario.DataLimiteInscricao > formulario.DataCampeonato)
+        {
+            erro = "As inscrições precisam terminar antes ou no dia do campeonato.";
+            return;
+        }
+
+        var municipio = Municipios.Encontrar(formulario.Uf, formulario.Cidade);
+        if (municipio is null)
+        {
+            erro = "Escolha o estado e a cidade do campeonato.";
+            return;
+        }
+
+        var organizadorCodigo = await UsuarioAtual.ObterCodigoAsync();
+        if (organizadorCodigo is null)
+        {
+            erro = "Sua sessão expirou. Entre de novo para criar o campeonato.";
+            return;
+        }
+
+        var slugBase = SlugGerador.Gerar(formulario.Nome);
+        if (string.IsNullOrEmpty(slugBase))
+        {
+            erro = "O nome precisa ter pelo menos uma letra ou número.";
+            return;
+        }
+
+        salvando = true;
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+
+            // Se o slug já existir, tenta "nome-2", "nome-3"...
+            var slug = slugBase;
+            var contador = 2;
+            while (await db.Campeonatos.AnyAsync(c => c.Slug == slug))
+            {
+                slug = $"{slugBase}-{contador}";
+                contador++;
+            }
+
+            var campeonato = new Campeonato
+            {
+                OrganizadorCodigo = organizadorCodigo.Value,
+                Nome = formulario.Nome.Trim(),
+                Slug = slug,
+                Modalidade = formulario.Modalidade,
+                Status = StatusCampeonato.Rascunho,
+                DuplasPorChave = formulario.DuplasPorChave,
+                ClassificadosPorChave = formulario.ClassificadosPorChave,
+                Divisoes = Math.Clamp(formulario.Divisoes, 1, 3),
+                // Com mais de um pódio, todos vão até o 3º lugar
+                LugaresPremiados = formulario.Divisoes > 1 ? 3 : Math.Clamp(formulario.LugaresPremiados, 1, 3),
+                DisputaTerceiro = formulario.DisputaTerceiro,
+                DataCampeonato = formulario.DataCampeonato,
+                DataLimiteInscricao = formulario.DataLimiteInscricao,
+                Uf = municipio.Uf,
+                Cidade = municipio.Nome,
+                Local = TextoLocal.Limpar(formulario.Local),
+                Latitude = (decimal)municipio.Latitude,
+                Longitude = (decimal)municipio.Longitude
+            };
+
+            db.Campeonatos.Add(campeonato);
+            await db.SaveChangesAsync();
+
+            // Se estiver fazendo o passo a passo, este passa a ser o campeonato do tutorial
+            await Tutorial.VincularCampeonatoAsync(organizadorCodigo.Value, campeonato.Codigo);
+
+            // Vai direto para a página do campeonato recém-criado
+            Navegacao.NavigateTo($"campeonatos/{campeonato.Codigo}");
+        }
+        catch (Exception ex)
+        {
+            erro = $"Não foi possível salvar: {ex.Message}";
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+}

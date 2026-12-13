@@ -1,0 +1,190 @@
+@page "/campeonato/{Slug}/ao-vivo"
+@layout Campeonatos.web.Components.AoVivo.LayoutAoVivo
+@rendermode InteractiveServer
+@implements IDisposable
+@using Campeonatos.web.Components.AoVivo
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject AoVivoService DadosAoVivo
+
+@* Tela do celular aberta pelo QR code do telão: placar ao vivo e próximos jogos.
+   SEGURANÇA: pública, SÓ LEITURA (nenhum botão que muda dados), só nomes e placar
+   (nada de CPF, telefone ou e-mail), sem links para o resto do sistema.
+   Atualiza sozinha a cada 3 segundos. ?quadra=5 mostra essa quadra primeiro. *@
+
+<PageTitle>@(campeonato is null ? "Ao vivo" : $"{campeonato.Nome} - ao vivo")</PageTitle>
+
+@if (carregando)
+{
+    <div class="text-center py-5 opacity-75">Carregando...</div>
+}
+else if (campeonato is null)
+{
+    <div class="text-center py-5">Campeonato não encontrado.</div>
+}
+else
+{
+    <AbasAoVivo Slug="@Slug" NomeCampeonato="@campeonato.Nome" Atual="placar" Quadra="@Quadra" />
+
+    @if (podio.Count == 1)
+    {
+        <div class="cartao-ao-vivo campeao text-center">
+            <div class="rotulo">Campeões</div>
+            <div class="campeao-nome">@podio[0].Nome</div>
+        </div>
+    }
+    else if (podio.Any())
+    {
+        <div class="cartao-ao-vivo text-center">
+            <div class="rotulo mb-2">@PremiacaoRegras.TituloResultado(podio)</div>
+            <Podio Lugares="podio" Escuro="true" />
+        </div>
+    }
+    else if (campeonato.Status != StatusCampeonato.EmAndamento)
+    {
+        <div class="cartao-ao-vivo text-center opacity-75">Os jogos ainda não começaram.</div>
+    }
+    else
+    {
+        @foreach (var q in QuadrasNaOrdem)
+        {
+            <div class="cartao-ao-vivo @(q.Quadra.Codigo == quadraDestaque ? "destaque" : "")">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="selo-quadra">@q.Quadra.Nome</span>
+                    @if (q.Jogo is { } j)
+                    {
+                        <span class="small opacity-75">@j.DescricaoCurta</span>
+                    }
+                </div>
+
+                @if (q.Jogo is { Comecou: true } jogo)
+                {
+                    <div class="small opacity-75 mb-1">
+                        @if (jogo.SetAtual is { } set)
+                        {
+                            <span>Set @set.Numero · até @jogo.PontosDoSet</span>
+                        }
+                        @foreach (var s in jogo.Sets.Where(s => s.Numero < (jogo.SetAtual?.Numero ?? int.MaxValue)))
+                        {
+                            <span class="ms-2">Set @s.Numero: @s.PontosDuplaA x @s.PontosDuplaB</span>
+                        }
+                    </div>
+                    <div class="linha-placar lado-a">
+                        <span class="dupla">@jogo.NomeA</span>
+                        @if (jogo.Fase.MelhorDe > 1) { <span class="sets">@jogo.SetsA</span> }
+                        <span class="pontos">@(jogo.SetAtual?.PontosDuplaA ?? 0)</span>
+                    </div>
+                    <div class="linha-placar lado-b">
+                        <span class="dupla">@jogo.NomeB</span>
+                        @if (jogo.Fase.MelhorDe > 1) { <span class="sets">@jogo.SetsB</span> }
+                        <span class="pontos">@(jogo.SetAtual?.PontosDuplaB ?? 0)</span>
+                    </div>
+                    @if (jogo.VencedorSetAtual is not null)
+                    {
+                        <div class="aviso-set">Fim de set</div>
+                    }
+                }
+                else if (q.Jogo is { } proximo)
+                {
+                    <div class="rotulo">Próximo jogo nesta quadra</div>
+                    <div class="fw-semibold">@proximo.NomeA <span class="opacity-75">x</span> @proximo.NomeB</div>
+                }
+                else
+                {
+                    <div class="opacity-75">Quadra livre</div>
+                }
+            </div>
+        }
+
+        @if (fila.Any())
+        {
+            <div class="cartao-ao-vivo">
+                <div class="rotulo mb-2">Na fila</div>
+                @foreach (var f in fila.Take(4))
+                {
+                    <div class="item-fila">
+                        <span class="small opacity-75">@f.DescricaoCurta</span><br />
+                        @f.NomeA <span class="opacity-75">x</span> @f.NomeB
+                    </div>
+                }
+            </div>
+        }
+    }
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+    [SupplyParameterFromQuery(Name = "quadra")] public string? Quadra { get; set; }
+
+    private Campeonato? campeonato;
+    private bool carregando = true;
+    private List<LugarPodio> podio = new();
+    private List<QuadraPainel> quadras = new();
+    private List<JogoAoVivo> fila = new();
+    private int? quadraDestaque;
+    private Timer? atualizador;
+    private int atualizando;   // 1 enquanto uma atualização está rodando
+
+    // A quadra do QR vem primeiro; as outras depois
+    private IEnumerable<QuadraPainel> QuadrasNaOrdem =>
+        quadras.OrderBy(q => q.Quadra.Codigo == quadraDestaque ? 0 : 1).ThenBy(q => q.Quadra.Codigo);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        campeonato = await db.Campeonatos.AsNoTracking().FirstOrDefaultAsync(c => c.Slug == Slug);
+        quadraDestaque = int.TryParse(Quadra, out var codigo) ? codigo : null;
+
+        if (campeonato is not null)
+            await AtualizarAsync();
+
+        carregando = false;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender && campeonato is not null)
+        {
+            atualizador = new Timer(async _ =>
+            {
+                // A anterior ainda não terminou (banco lento): pula esta vez em vez de acumular
+                if (Interlocked.Exchange(ref atualizando, 1) == 1)
+                    return;
+
+                try
+                {
+                    await InvokeAsync(async () =>
+                    {
+                        await AtualizarAsync();
+                        StateHasChanged();
+                    });
+                }
+                catch
+                {
+                    // Falhou uma vez (rede/banco): a próxima tenta de novo
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref atualizando, 0);
+                }
+            }, null, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3));
+        }
+    }
+
+    private async Task AtualizarAsync()
+    {
+        if (campeonato is null)
+            return;
+
+        // Mesma resposta para todos os celulares (calculada uma vez a cada poucos segundos)
+        var placar = await DadosAoVivo.ObterPlacarAsync(campeonato.Codigo);
+        campeonato.Status = placar.Status;
+        podio = placar.Podio;
+        if (podio.Any() || campeonato.Status != StatusCampeonato.EmAndamento)
+            return;
+
+        quadras = placar.Quadras;
+        fila = placar.Fila;
+    }
+
+    public void Dispose() => atualizador?.Dispose();
+}

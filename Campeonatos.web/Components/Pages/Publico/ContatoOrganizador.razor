@@ -1,0 +1,15 @@
+@* Botão para o participante falar com o organizador pelo WhatsApp *@
+@if (!string.IsNullOrEmpty(Telefone))
+{
+    <p class="text-center mb-2">Precisa se inscrever mesmo assim? Fale com o organizador:</p>
+    <div class="d-grid">
+        <a class="btn btn-success" href="@TelefoneFormatador.LinkWhatsApp(Telefone)" target="_blank" rel="noopener">
+            Falar com @Nome no WhatsApp
+        </a>
+    </div>
+}
+
+@code {
+    [Parameter] public string Nome { get; set; } = string.Empty;
+    [Parameter] public string Telefone { get; set; } = string.Empty;
+}

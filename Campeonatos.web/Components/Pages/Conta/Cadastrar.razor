@@ -1,0 +1,158 @@
+@page "/cadastrar"
+@page "/cadastrar/atleta"
+@layout LayoutConta
+@using Microsoft.AspNetCore.Identity
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject IPasswordHasher<Usuario> Hasher
+@inject InscricaoService Inscricoes
+@inject NavigationManager Navegacao
+
+@* Uma conta só para tudo: organizar campeonatos, se inscrever e apitar.
+   Página estática (leve para celular). /cadastrar/atleta continua funcionando para links antigos. *@
+
+<PageTitle>Criar conta</PageTitle>
+
+<h1 class="h2 text-center mb-1">Criar conta</h1>
+<p class="text-center text-muted mb-4">Uma conta para tudo: organizar campeonatos, jogar e apitar. É grátis.</p>
+
+@if (erro is not null)
+{
+    <div class="alert alert-danger aviso-acao"><i class="bi bi-exclamation-triangle"></i> @erro</div>
+}
+
+<EditForm Model="Input" method="post" OnValidSubmit="CadastrarAsync" FormName="cadastrar">
+    <DataAnnotationsValidator />
+
+    <div class="mb-3">
+        <label class="form-label">Nome completo</label>
+        <InputText class="form-control" autocomplete="name" @bind-Value="Input.Nome" />
+        <ValidationMessage For="() => Input.Nome" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">E-mail</label>
+        <InputText class="form-control" type="email" inputmode="email" autocomplete="email" @bind-Value="Input.Email" />
+        <ValidationMessage For="() => Input.Email" />
+    </div>
+
+    <div class="row">
+        <div class="col-12 col-sm-6 mb-3">
+            <label class="form-label">CPF</label>
+            <InputText class="form-control" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" @bind-Value="Input.Cpf" />
+            <ValidationMessage For="() => Input.Cpf" />
+        </div>
+        <div class="col-12 col-sm-6 mb-3">
+            <label class="form-label">Data de nascimento</label>
+            <InputDate class="form-control" autocomplete="bday" @bind-Value="Input.DataNascimento" />
+            <ValidationMessage For="() => Input.DataNascimento" />
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Telefone (WhatsApp)</label>
+        <InputText class="form-control" type="tel" inputmode="tel" autocomplete="tel" maxlength="15" placeholder="(11) 98765-4321" @bind-Value="Input.Telefone" />
+        <ValidationMessage For="() => Input.Telefone" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Senha</label>
+        <InputText class="form-control" type="password" autocomplete="new-password" @bind-Value="Input.Senha" />
+        <div class="form-text">Mínimo de 8 caracteres.</div>
+        <ValidationMessage For="() => Input.Senha" />
+    </div>
+
+    <div class="mb-4">
+        <label class="form-label">Repita a senha</label>
+        <InputText class="form-control" type="password" autocomplete="new-password" @bind-Value="Input.ConfirmarSenha" />
+        <ValidationMessage For="() => Input.ConfirmarSenha" />
+    </div>
+
+    <div class="d-grid">
+        <button type="submit" class="btn btn-primary btn-lg"><i class="bi bi-person-check"></i> Criar conta</button>
+    </div>
+</EditForm>
+
+<p class="text-center mt-4 mb-0">
+    Já tem conta? <a href="@LinkEntrar">Entrar</a>
+</p>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm] private CadastroFormulario Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    private string? erro;
+
+    private string LinkEntrar =>
+        string.IsNullOrEmpty(ReturnUrl) ? "entrar" : $"entrar?ReturnUrl={Uri.EscapeDataString(ReturnUrl)}";
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+    }
+
+    private async Task CadastrarAsync()
+    {
+        var nascimento = Input.DataNascimento!.Value;
+        var hoje = Relogio.Hoje;
+        if (nascimento > hoje.AddYears(-5) || nascimento < hoje.AddYears(-100))
+        {
+            erro = "Confira a data de nascimento.";
+            return;
+        }
+
+        var email = Input.Email.Trim().ToLowerInvariant();
+        var cpf = CpfValidador.SomenteNumeros(Input.Cpf);
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        if (await db.Usuarios.AnyAsync(u => u.Email == email))
+        {
+            erro = "Já existe uma conta com este e-mail.";
+            return;
+        }
+
+        if (await db.Usuarios.AnyAsync(u => u.Cpf == cpf))
+        {
+            erro = "Já existe uma conta com este CPF. Tente entrar.";
+            return;
+        }
+
+        var usuario = new Usuario
+        {
+            Nome = Input.Nome.Trim(),
+            Email = email,
+            Cpf = cpf,
+            Telefone = CpfValidador.SomenteNumeros(Input.Telefone),
+            DataNascimento = nascimento,
+            DataCadastro = DateTime.UtcNow,
+            PlanoAtivo = PlanoTipo.Gratuito
+        };
+        usuario.SenhaHash = Hasher.HashPassword(usuario, Input.Senha);
+
+        db.Usuarios.Add(usuario);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Dois cadastros iguais ao mesmo tempo: o índice único do banco barra o segundo
+            erro = "Já existe uma conta com este e-mail ou CPF.";
+            return;
+        }
+
+        // Inscrições que o professor já tinha feito com este CPF e telefone passam a aparecer na conta
+        await Inscricoes.VincularInscricoesAsync(usuario.Codigo);
+
+        // Já entra logado depois de criar a conta
+        await LoginHelper.EntrarAsync(HttpContext, usuario, manterConectado: true);
+
+        var destino = !string.IsNullOrEmpty(ReturnUrl) && ReturnUrl.StartsWith('/') && !ReturnUrl.StartsWith("//")
+            ? ReturnUrl
+            : "/";
+        Navegacao.NavigateTo(destino);
+    }
+}

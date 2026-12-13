@@ -1,0 +1,1246 @@
+@page "/campeonatos/{Codigo:int}/chaves"
+@rendermode InteractiveServer
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject UsuarioAtual UsuarioAtual
+@inject ChaveService ChaveServico
+@inject ClassificacaoService ClassificacaoServico
+@inject MataMataService MataMataServico
+@inject OrganizacaoService Organizacao
+@inject NavigationManager Navegacao
+
+<PageTitle>Chaves e jogos</PageTitle>
+
+@if (carregando)
+{
+    <p>Carregando...</p>
+}
+else if (campeonato is null)
+{
+    <div class="alert alert-warning">Campeonato não encontrado.</div>
+    <a class="btn btn-outline-secondary" href="campeonatos">Voltar para meus campeonatos</a>
+}
+else
+{
+    <CabecalhoPagina Titulo="Chaves e jogos" VoltarLink="@($"campeonatos/{Codigo}")" VoltarTexto="@campeonato.Nome" />
+
+    @if (mensagem is not null)
+    {
+        <div class="alert aviso-acao @(mensagemErro ? "alert-danger" : "alert-success")" role="status">
+            <i class="bi @(mensagemErro ? "bi-exclamation-triangle" : "bi-check2-circle")"></i> @mensagem
+        </div>
+    }
+
+    @if (chavesSalvas.Any())
+    {
+        @* ===================== JÁ CONFIRMADO ===================== *@
+        @if (podio.Count == 1)
+        {
+            @* Só o campeão: o destaque de sempre *@
+            <div class="campeao-destaque mb-4">
+                <i class="bi bi-trophy-fill"></i>
+                <div>
+                    <div class="campeao-rotulo">Campeões</div>
+                    <div class="campeao-nome">@podio[0].Nome</div>
+                </div>
+                <a class="btn btn-warning ms-auto" target="_blank" href="campeonato/@campeonato.Slug/telao">
+                    <i class="bi bi-tv"></i> Abrir telão
+                </a>
+            </div>
+        }
+        else if (podio.Any())
+        {
+            <section class="podio-destaque mb-4">
+                <div class="podio-destaque-topo">
+                    <span class="podio-destaque-titulo"><i class="bi bi-trophy-fill"></i> @PremiacaoRegras.TituloResultado(podio)</span>
+                    <a class="btn btn-warning btn-sm" target="_blank" href="campeonato/@campeonato.Slug/telao">
+                        <i class="bi bi-tv"></i> Abrir telão
+                    </a>
+                </div>
+                <Podio Lugares="podio" Escuro="true" />
+            </section>
+        }
+
+        @* ---------- Classificação ---------- *@
+        <h2 class="secao-titulo"><i class="bi bi-list-ol"></i> Classificação</h2>
+        <div class="row g-3 mb-4">
+            @foreach (var c in classificacao)
+            {
+                <div class="col-12 col-lg-6">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h5 class="card-title mb-0">@c.NomeChave</h5>
+                                @if (c.JogosFaltando > 0)
+                                {
+                                    <span class="badge bg-light text-dark border">faltam @c.JogosFaltando @(c.JogosFaltando == 1 ? "jogo" : "jogos")</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">encerrada</span>
+                                }
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle mb-1">
+                                    <thead>
+                                        <tr class="small text-muted">
+                                            <th>#</th>
+                                            <th>Dupla</th>
+                                            <th class="text-center" title="Jogos">J</th>
+                                            <th class="text-center" title="Vitórias">V</th>
+                                            <th class="text-center" title="Saldo de sets">SS</th>
+                                            <th class="text-center" title="Saldo de pontos">SP</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @for (var i = 0; i < c.Linhas.Count; i++)
+                                        {
+                                            var l = c.Linhas[i];
+                                            <tr class="@ClasseDaLinha(l.DuplaCodigo)">
+                                                <td class="fw-bold">@(i + 1)º</td>
+                                                <td class="small">@l.Nome</td>
+                                                <td class="text-center">@l.Jogos</td>
+                                                <td class="text-center fw-bold">@l.Vitorias</td>
+                                                <td class="text-center">@l.SaldoSets.ToString("+0;-0;0")</td>
+                                                <td class="text-center">@l.SaldoPontos.ToString("+0;-0;0")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            @if (divisaoDaDupla.Any())
+                            {
+                                <div class="legenda-divisoes" title="Desempate: vitórias, saldo de sets, saldo de pontos, confronto direto.">
+                                    @for (var d = 0; d < campeonato.Divisoes; d++)
+                                    {
+                                        <span class="linha-divisao-@d">@PremiacaoRegras.NomeDivisao(d)</span>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="small text-muted">Em verde, quem se classifica. Desempate: vitórias, saldo de sets, saldo de pontos, confronto direto.</div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        @* ---------- Mata-mata ---------- *@
+        @if (mataMata.Any())
+        {
+            <h2 class="secao-titulo"><i class="bi bi-diagram-2"></i> Mata-mata</h2>
+            @foreach (var grupoDivisao in mataMata.GroupBy(f => f.Divisao))
+            {
+            @if (campeonato.Divisoes > 1)
+            {
+                <div class="divisao-titulo mb-2">
+                    <span class="medalha medalha-@(grupoDivisao.Key + 1)" aria-hidden="true"><i class="bi bi-trophy-fill"></i></span>
+                    @PremiacaoRegras.NomeDivisao(grupoDivisao.Key)
+                </div>
+            }
+            <div class="row g-3 mb-4">
+                @foreach (var fase in grupoDivisao)
+                {
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <div class="card shadow-sm h-100">
+                            <div class="card-body">
+                                <h5 class="card-title mb-1">@PremiacaoRegras.NomeBase(fase.Nome)</h5>
+                                <div class="small text-muted mb-2">sets de @fase.PontosPorSet, @(fase.MelhorDe == 1 ? "1 set" : $"melhor de {fase.MelhorDe}")</div>
+                                @if (!fase.Confrontos.Any())
+                                {
+                                    <p class="text-muted small mb-0">Aguardando a fase anterior.</p>
+                                }
+                                @foreach (var cf in fase.Confrontos)
+                                {
+                                    <div class="border rounded p-2 mb-2 small">
+                                        @if (cf.PassaDireto)
+                                        {
+                                            <strong>@(cf.NomeA ?? cf.NomeB)</strong> <span class="text-muted">passa direto</span>
+                                        }
+                                        else
+                                        {
+                                            <div class="@(cf.VenceuA == true ? "fw-bold" : cf.VenceuA == false ? "text-muted" : "")">@cf.NomeA</div>
+                                            <div class="@(cf.VenceuA == false ? "fw-bold" : cf.VenceuA == true ? "text-muted" : "")">@cf.NomeB</div>
+                                            @if (cf.Placar is not null)
+                                            {
+                                                <div class="text-primary">@cf.Placar</div>
+                                            }
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+            }
+        }
+
+        @* ---------- Jogos da fase de grupos ---------- *@
+        <h2 class="secao-titulo"><i class="bi bi-calendar3"></i> Jogos da fase de grupos</h2>
+        <div class="row g-3 mb-3">
+            @foreach (var chave in chavesSalvas)
+            {
+                <div class="col-12 col-md-6 col-xl-4">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">@chave.Nome</h5>
+                            @foreach (var rodada in chave.Jogos.GroupBy(j => j.Rodada).OrderBy(g => g.Key))
+                            {
+                                <div class="small fw-semibold mt-2">Rodada @rodada.Key</div>
+                                @foreach (var jogo in rodada)
+                                {
+                                    <div class="small py-1">@jogo.DuplaA <span class="text-muted">x</span> @jogo.DuplaB</div>
+                                }
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h2 class="secao-titulo"><i class="bi bi-sliders"></i> Regras das fases</h2>
+                <ul class="list-unstyled mb-0">
+                    @* Com pódios Ouro, Prata e Bronze, a mesma rodada de todos aparece uma vez só *@
+                    @foreach (var f in fasesSalvas.GroupBy(fs => (Nome: PremiacaoRegras.NomeBase(fs.Nome), fs.PontosPorSet, fs.MelhorDe, fs.DiferencaMinima)).Select(g => g.Key))
+                    {
+                        <li class="py-1">
+                            <strong>@f.Nome:</strong> sets de @f.PontosPorSet pontos,
+                            @(f.MelhorDe == 1 ? "1 set" : $"melhor de {f.MelhorDe}")
+                            @(f.DiferencaMinima ? "· vantagem de 2" : "")
+                        </li>
+                    }
+                    <li class="py-1 d-flex flex-wrap align-items-center gap-2">
+                        <span><strong>Premiação:</strong>
+                            @if (campeonato.Divisoes > 1)
+                            {
+                                @($"{PremiacaoRegras.SubDivisoes(campeonato.Divisoes)} · 1º, 2º e 3º · {(campeonato.DisputaTerceiro ? "jogo pelo 3º" : "dois 3º lugares")}")
+                            }
+                            else
+                            {
+                                @PremiacaoRegras.Resumo(campeonato.LugaresPremiados, campeonato.DisputaTerceiro, fasesSalvas.Count(f => f.Tipo == TipoFase.Eliminatoria))
+                            }
+                        </span>
+                        <a class="btn btn-sm btn-outline-primary" href="campeonatos/@Codigo/editar#premiacao"><i class="bi bi-pencil"></i> Alterar</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="d-grid gap-2 mb-3">
+            <a class="btn btn-primary btn-lg" href="campeonatos/@Codigo/quadras"><i class="bi bi-grid-3x3-gap"></i> Quadras e juízes</a>
+            <a class="btn btn-outline-primary" href="campeonatos/@Codigo/tabela"><i class="bi bi-image"></i> Compartilhar tabela (imagem)</a>
+        </div>
+
+        @if (!confirmandoRefazer)
+        {
+            <button type="button" class="btn btn-outline-secondary" @onclick="() => confirmandoRefazer = true"><i class="bi bi-arrow-counterclockwise"></i> Refazer sorteio</button>
+        }
+        else
+        {
+            <div class="alert alert-warning">
+                Isso apaga as chaves e todos os jogos gerados, e volta para a formação de duplas. Só funciona se nenhum jogo tiver começado.
+                <div class="d-flex gap-2 mt-2">
+                    <button type="button" class="btn btn-danger" @onclick="RefazerAsync">Sim, refazer</button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => confirmandoRefazer = false">Cancelar</button>
+                </div>
+            </div>
+        }
+    }
+    else if (campeonato.Status != StatusCampeonato.FormacaoDuplas)
+    {
+        <EstadoVazio Icone="bi-people" Titulo="Ainda não dá para sortear" Texto="Encerre as inscrições e forme as duplas primeiro.">
+            <a class="btn btn-primary" href="campeonatos/@Codigo"><i class="bi bi-arrow-left"></i> Ir para o campeonato</a>
+        </EstadoVazio>
+    }
+    else if (pessoasSemDupla > 0)
+    {
+        <div class="alert alert-warning">
+            Ainda há <strong>@pessoasSemDupla</strong> @(pessoasSemDupla == 1 ? "pessoa" : "pessoas") sem dupla.
+            Forme as duplas ou remova quem não vai jogar na página do campeonato.
+        </div>
+    }
+    else if (duplas.Count < 2)
+    {
+        <div class="alert alert-info">É preciso ter pelo menos 2 duplas para montar as chaves.</div>
+    }
+    else
+    {
+        @* ===================== MONTAGEM ===================== *@
+
+        @* ---------- Resumo ---------- *@
+        <div class="chips-info mb-3">
+            <span><i class="bi bi-people-fill"></i> <strong>@duplas.Count</strong> duplas</span>
+            <span><i class="bi bi-grid-3x3-gap"></i> <strong>@quantidadeChaves</strong> @(quantidadeChaves == 1 ? "chave" : "chaves")</span>
+            <span><i class="bi bi-calendar3"></i> <strong>@JogosNosGrupos</strong> jogos nos grupos</span>
+        </div>
+
+        @* ---------- Premiação: quantos pódios, lugares e como sai o 3º ---------- *@
+        <div class="card shadow-sm mb-3" id="premiacao">
+            <div class="card-body">
+                <h2 class="secao-titulo"><i class="bi bi-trophy"></i> Premiação</h2>
+                <EscolhaPremiacao MostrarDivisoes="true" @bind-Divisoes="divisoes" @bind-Divisoes:after="AjustarDivisoes"
+                                  MaximoDivisoes="@MaxDivisoes"
+                                  SugestaoDivisoes="@Math.Min(PremiacaoRegras.SugerirDivisoes(duplas.Count), MaxDivisoes)"
+                                  @bind-Lugares="lugaresPremiados" @bind-Lugares:after="MontarFases"
+                                  @bind-DisputaTerceiro="disputaTerceiro" @bind-DisputaTerceiro:after="MontarFases"
+                                  TemSemifinal="@(divisoes > 1 || fasesMataMata.Count >= 2)"
+                                  MaximoLugares="@PremiacaoRegras.Maximo(duplas.Count)"
+                                  Sugestao="@PremiacaoRegras.Sugerir(duplas.Count)" />
+            </div>
+        </div>
+
+        @* ---------- Mata-mata de cada pódio ---------- *@
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                    <h2 class="secao-titulo mb-0"><i class="bi bi-diagram-2"></i> Mata-mata</h2>
+                    @if (!EstaNaSugestao)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="UsarSugestao"><i class="bi bi-magic"></i> Usar sugestão</button>
+                    }
+                </div>
+
+                @for (var d = 0; d < divisoes; d++)
+                {
+                    var divisao = d;
+                    var vagasDaDivisao = Vagas(divisao);
+                    <div class="divisao-linha">
+                        <span class="medalha medalha-@(divisao + 1)" aria-hidden="true"><i class="bi bi-trophy-fill"></i></span>
+                        <div>
+                            <div class="divisao-linha-topo">
+                                <div>
+                                    @if (divisoes > 1)
+                                    {
+                                        <div class="divisao-nome">@PremiacaoRegras.NomeDivisao(divisao)</div>
+                                    }
+                                    <div class="divisao-quem">@QuemEntra(divisao)</div>
+                                </div>
+                                <select id="@(divisao == 0 ? "inicio-mata-mata" : $"inicio-mata-mata-{divisao}")" class="form-select"
+                                        aria-label="Onde começa o mata-mata" value="@vagasDaDivisao"
+                                        @onchange="e => EscolherVagas(divisao, int.Parse(e.Value!.ToString()!))">
+                                    @foreach (var v in OpcoesDivisao(divisao))
+                                    {
+                                        <option value="@v" selected="@(v == vagasDaDivisao)">@NomeOpcao(v)@(v == SugestaoVagas(divisao) ? " ★" : "")</option>
+                                    }
+                                </select>
+                            </div>
+
+                            @if (vagasDaDivisao >= 2)
+                            {
+                                <div class="confrontos-previa mt-2">
+                                    @if (PrimeirosJogos(divisao) is { } primeirosJogos)
+                                    {
+                                        @foreach (var jogo in primeirosJogos)
+                                        {
+                                            <span class="confronto-previa">@jogo.A <span class="x">×</span> @jogo.B</span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="confronto-previa fw-normal" title="Os primeiros jogos saem no fim da fase de grupos: os melhores pegam os classificados de pior colocação, evitando duplas da mesma chave.">
+                                            <i class="bi bi-bar-chart-line"></i> confrontos pela campanha
+                                        </span>
+                                    }
+                                </div>
+                            }
+
+                            @* Formato ruim para os 1ºs colocados: avisa e mostra como resolver *@
+                            @if (divisao == 0 && AvisoDoFormato is { } aviso)
+                            {
+                                <div class="dica atencao mt-2">
+                                    <i class="bi bi-exclamation-triangle"></i>
+                                    <div>
+                                        <strong>@aviso.Problema</strong>
+                                        @if (aviso.Solucao is not null)
+                                        {
+                                            <div class="mt-1">@aviso.Solucao</div>
+                                        }
+                                        @if (aviso.PorChave is not null)
+                                        {
+                                            <div class="mt-1">Com até @aviso.PorChave duplas por chave ficam @aviso.ChavesComPorChave chaves, e cada 1º pega o 2º de outra chave.</div>
+                                        }
+                                        @if (aviso.Vagas is not null || aviso.PorChave is not null)
+                                        {
+                                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                                @if (aviso.Vagas is { } vagasMelhor)
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => UsarVagas(vagasMelhor)">Usar @(ChaveService.FasesMataMata(vagasMelhor)[0])</button>
+                                                }
+                                                @if (aviso.PorChave is not null)
+                                                {
+                                                    <a class="btn btn-sm btn-outline-primary" href="campeonatos/@Codigo/editar">Mudar duplas por chave</a>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+
+                @if (divisoes > 1 && DuplasForaDoMataMata > 0)
+                {
+                    <div class="chips-info mt-3">
+                        <span><i class="bi bi-person-dash"></i> @DuplasForaDoMataMata @(DuplasForaDoMataMata == 1 ? "dupla fica" : "duplas ficam") fora do mata-mata</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @* ---------- Regras das fases ---------- *@
+        <div class="card shadow-sm mb-3" id="regras">
+            <div class="card-body">
+                <h2 class="secao-titulo"><span class="numero-secao">1</span> Regras dos jogos</h2>
+
+                @for (var indiceFase = 0; indiceFase < configFases.Count; indiceFase++)
+                {
+                    var f = configFases[indiceFase];
+                    var idFase = $"fase-{indiceFase}";
+                    <div class="border rounded p-2 mb-2">
+                        <div class="fw-semibold mb-2">
+                            @if (f.Tipo == TipoFase.TerceiroLugar)
+                            {
+                                <span class="medalha medalha-3 me-1" style="width:1.4rem;height:1.4rem;font-size:.75rem">3</span>
+                            }
+                            @f.Nome
+                        </div>
+                        <div class="row g-2 align-items-center">
+                            <div class="col-6 col-md-4">
+                                <label class="form-label small mb-1">Pontos por set</label>
+                                <select class="form-select" @bind="f.PontosPorSet">
+                                    <option value="21">21</option>
+                                    <option value="18">18</option>
+                                    <option value="15">15</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <label class="form-label small mb-1">Sets</label>
+                                <select class="form-select" @bind="f.MelhorDe">
+                                    <option value="1">1 set</option>
+                                    <option value="3">Melhor de 3</option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="form-check mt-md-4">
+                                    <input type="checkbox" class="form-check-input" id="dif-@idFase" @bind="f.DiferencaMinima" />
+                                    <label class="form-check-label" for="dif-@idFase">Vantagem de 2 pontos</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @* ---------- Sorteio ---------- *@
+        <div class="card shadow-sm mb-3" id="sorteio">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                    <h2 class="secao-titulo mb-0"><span class="numero-secao">2</span> Sortear as chaves</h2>
+                    @if (sorteio is not null)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="Sortear"><i class="bi bi-arrow-repeat"></i> Sortear de novo</button>
+                    }
+                </div>
+
+                @if (sorteio is null)
+                {
+                    <div class="d-grid">
+                        <button type="button" id="botao-sortear" class="btn btn-primary btn-lg" @onclick="Sortear"><i class="bi bi-shuffle"></i> Sortear chaves</button>
+                    </div>
+                }
+                else
+                {
+                    <p class="small text-muted">Para trocar de chave, mude a letra ao lado.</p>
+                    <div class="row g-3">
+                        @for (var i = 0; i < sorteio.Count; i++)
+                        {
+                            var indice = i;
+                            <div class="col-12 col-md-6 col-xl-4">
+                                <div class="border rounded p-2 h-100">
+                                    <div class="fw-semibold mb-2">Chave @ChaveService.LetraChave(indice) <span class="text-muted small">(@sorteio[indice].Count)</span></div>
+                                    @foreach (var d in sorteio[indice])
+                                    {
+                                        var dupla = d;
+                                        <div class="d-flex justify-content-between align-items-center gap-2 py-1 border-bottom">
+                                            <span class="small text-break">@dupla.Nome</span>
+                                            @if (sorteio.Count > 1)
+                                            {
+                                                <select class="form-select form-select-sm w-auto" value="@indice"
+                                                        @onchange="e => Mover(dupla, indice, int.Parse(e.Value!.ToString()!))">
+                                                    @for (var k = 0; k < sorteio.Count; k++)
+                                                    {
+                                                        <option value="@k">@ChaveService.LetraChave(k)</option>
+                                                    }
+                                                </select>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (sorteio is not null)
+        {
+            <div class="d-grid mb-4">
+                <button type="button" id="botao-confirmar" class="btn btn-success btn-lg" disabled="@salvando" @onclick="ConfirmarAsync">
+                    @if (salvando)
+                    {
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <span>Gerando...</span>
+                    }
+                    else
+                    {
+                        <i class="bi bi-check2-circle"></i> <span>@($"Confirmar chaves e gerar {TotalJogosGrupos} jogos")</span>
+                    }
+                </button>
+            </div>
+        }
+    }
+}
+
+@code {
+    [Parameter] public int Codigo { get; set; }
+
+    private Campeonato? campeonato;
+    private bool carregando = true;
+    private string? mensagem;
+    private bool mensagemErro;
+    private bool salvando;
+    private bool confirmandoRefazer;
+
+    // Montagem
+    private List<DuplaResumo> duplas = new();
+    private int pessoasSemDupla;
+    private int quantidadeChaves;
+    private List<string> fasesMataMata = new();
+    private List<ConfigFase> configFases = new();
+    private List<List<DuplaResumo>>? sorteio;
+
+    // Depois de confirmado
+    private List<ChaveComJogos> chavesSalvas = new();
+    private List<ClassificacaoChave> classificacao = new();
+    private List<FaseMataMata> mataMata = new();
+    private HashSet<int> classificados = new();
+
+    // Vagas do mata-mata escolhidas pelo professor (2 = Final, 4 = Semi, 8 = Quartas, 16 = Oitavas; 0 = sem)
+    private int vagasMataMata;
+    private List<LugarPodio> podio = new();
+    private List<Fase> fasesSalvas = new();
+
+    // Premiação escolhida na montagem (começa com a da criação do campeonato)
+    private int lugaresPremiados = 3;
+    private bool disputaTerceiro = true;
+
+    // Pódios (divisões Ouro, Prata e Bronze) e onde começa o mata-mata da Prata [1] e do Bronze [2]
+    private int divisoes = 1;
+    private readonly int[] vagasOutras = new int[3];
+
+    // Depois de confirmado: divisão de cada dupla classificada (vazio com um pódio só)
+    private Dictionary<int, int> divisaoDaDupla = new();
+
+    private int TotalClassificados => quantidadeChaves * campeonato!.ClassificadosPorChave;
+
+    private int TotalJogosGrupos => sorteio?.Sum(c => c.Count * (c.Count - 1) / 2) ?? 0;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        carregando = true;
+        var organizadorCodigo = await UsuarioAtual.ObterCodigoAsync();
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        campeonato = await db.Campeonatos.AsNoTracking()
+            .Where(OrganizacaoService.QuemOrganiza(organizadorCodigo))
+            .FirstOrDefaultAsync(c => c.Codigo == Codigo);
+
+        if (campeonato is null)
+        {
+            carregando = false;
+            return;
+        }
+
+        duplas = await ChaveServico.ListarDuplasAsync(Codigo);
+
+        var totalJogadores = await db.Jogadores.CountAsync(j => j.CampeonatoCodigo == Codigo);
+        pessoasSemDupla = totalJogadores - duplas.Count * 2;
+
+        // Já confirmado? Carrega o que foi salvo
+        chavesSalvas = await ChaveServico.ObterTabelaAsync(Codigo);
+        if (chavesSalvas.Any())
+        {
+            // Se a fase de grupos já acabou, garante que o mata-mata foi montado
+            await MataMataServico.VerificarAsync(Codigo);
+            campeonato = await db.Campeonatos.AsNoTracking().FirstAsync(c => c.Codigo == Codigo);
+
+            classificacao = await ClassificacaoServico.ObterAsync(Codigo);
+            mataMata = await MataMataServico.ObterAsync(Codigo);
+            podio = await MataMataServico.ObterPodioAsync(Codigo);
+
+            fasesSalvas = await db.Fases.AsNoTracking()
+                .Where(f => f.CampeonatoCodigo == Codigo)
+                .OrderBy(f => f.Ordem)
+                .ToListAsync();
+
+            var vagasPorDivisao = await MataMataService.VagasPorDivisaoAsync(db, Codigo);
+            if (vagasPorDivisao.Count > 1)
+            {
+                divisaoDaDupla = MataMataService.DivisaoDasDuplas(classificacao, vagasPorDivisao);
+                classificados = divisaoDaDupla.Where(d => d.Value == 0).Select(d => d.Key).ToHashSet();
+            }
+            else
+            {
+                divisaoDaDupla = new Dictionary<int, int>();
+                classificados = MataMataService.Classificados(classificacao, vagasPorDivisao.FirstOrDefault());
+            }
+        }
+        else
+        {
+            PrepararMontagem();
+        }
+
+        carregando = false;
+    }
+
+    private void PrepararMontagem()
+    {
+        quantidadeChaves = ChaveService.QuantidadeDeChaves(duplas.Count, campeonato!.DuplasPorChave);
+
+        // Premiação: a escolhida na criação (sem passar do que cabe nesta quantidade de duplas)
+        lugaresPremiados = Math.Clamp(campeonato.LugaresPremiados, 1, PremiacaoRegras.Maximo(duplas.Count));
+        disputaTerceiro = campeonato.DisputaTerceiro;
+
+        // Pódios: os escolhidos na criação, se couberem nestas duplas
+        divisoes = Math.Clamp(campeonato.Divisoes, 1, MaxDivisoes);
+        if (divisoes > 1)
+            lugaresPremiados = 3;
+
+        configFases = new List<ConfigFase>
+        {
+            new() { Nome = "Fase de grupos", Tipo = TipoFase.Grupos, PontosPorSet = 21, MelhorDe = 1 }
+        };
+
+        // Já começa com a sugestão do sistema (uma divisão de cada vez: a de baixo depende da de cima)
+        vagasOutras[1] = vagasOutras[2] = 0;
+        for (var d = 0; d < divisoes; d++)
+            DefinirVagas(d, SugestaoVagas(d));
+        MontarFases();
+
+        sorteio = null;
+    }
+
+    // Refaz a lista de fases do mata-mata quando o professor troca onde ele começa.
+    // Mantém as regras que ele já tinha escolhido para as fases que continuam.
+    // Com pódios Ouro, Prata e Bronze: uma regra por rodada (a semifinal de todas usa a mesma).
+    private void MontarFases()
+    {
+        fasesMataMata = ChaveService.FasesMataMata(vagasMataMata);
+
+        // Rodadas de todas as divisões, da maior para a final
+        var ordemDasRodadas = ChaveService.FasesMataMata(1 << 10);
+        var rodadas = Enumerable.Range(0, divisoes)
+            .SelectMany(d => ChaveService.FasesMataMata(Vagas(d)))
+            .Distinct()
+            .OrderBy(nome => ordemDasRodadas.IndexOf(nome))
+            .ToList();
+
+        var anteriores = configFases.Where(f => f.Tipo == TipoFase.Eliminatoria).ToDictionary(f => f.Nome);
+        var terceiroAnterior = configFases.FirstOrDefault(f => f.Tipo == TipoFase.TerceiroLugar);
+        configFases = configFases.Where(f => f.Tipo == TipoFase.Grupos).ToList();
+        configFases.AddRange(rodadas.Select(nome => anteriores.TryGetValue(nome, out var existente)
+            ? existente
+            : new ConfigFase
+            {
+                Nome = nome,
+                Tipo = TipoFase.Eliminatoria,
+                PontosPorSet = 21,
+                // Normalmente a final é melhor de 3
+                MelhorDe = nome == "Final" ? 3 : 1
+            }));
+
+        // Disputa do 3º lugar: entra logo antes da final (é jogada antes dela).
+        // Com mais de um pódio, todas as divisões têm semifinal e vão até o 3º.
+        var precisaTerceiro = divisoes > 1
+            ? disputaTerceiro
+            : PremiacaoRegras.PrecisaDisputaTerceiro(lugaresPremiados, disputaTerceiro, fasesMataMata.Count);
+        if (precisaTerceiro && configFases.Count(f => f.Tipo == TipoFase.Eliminatoria) >= 2)
+        {
+            configFases.Insert(configFases.Count - 1, terceiroAnterior ?? new ConfigFase
+            {
+                Nome = PremiacaoRegras.NomeFaseTerceiro,
+                Tipo = TipoFase.TerceiroLugar,
+                PontosPorSet = 21,
+                MelhorDe = 1
+            });
+        }
+    }
+
+    private void UsarSugestaoPremiacao()
+    {
+        lugaresPremiados = PremiacaoRegras.Sugerir(duplas.Count);
+        MontarFases();
+    }
+
+    // Sugestão do sistema para onde o mata-mata começa:
+    // - o clássico é passar os 2 primeiros de cada chave, então mira em 2 × chaves;
+    // - arredonda PARA BAIXO até 2, 4, 8, 16 (assim ninguém passa direto sem jogar);
+    // - a fase de grupos precisa eliminar alguém (vagas menor que o total de duplas).
+    // Ex.: 4 chaves -> Quartas (2 por chave) | 3 chaves -> Semifinal (1ºs + melhor 2º)
+    //      2 chaves -> Semifinal (2 por chave) | 8 chaves -> Oitavas | 1 chave -> Final (1º x 2º)
+    private int VagasSugeridas
+    {
+        get
+        {
+            var alvo = Math.Max(2, 2 * Math.Max(1, quantidadeChaves));
+            var vagas = 2;
+            while (vagas * 2 <= alvo)
+                vagas *= 2;
+            while (vagas > 2 && vagas >= duplas.Count)
+                vagas /= 2;
+            return OpcoesVagas.Contains(vagas) ? vagas : OpcoesVagas.Last();
+        }
+    }
+
+    private string MotivoSugestao
+    {
+        get
+        {
+            var motivo = Explicar(VagasSugeridas);
+            var porChave = VagasSugeridas / Math.Max(1, quantidadeChaves);
+            if (quantidadeChaves > 1 && VagasSugeridas % quantidadeChaves == 0 && porChave >= 1)
+                return $"{motivo} Fica equilibrado: o mesmo número de classificados em todas as chaves.";
+            return $"{motivo} É o mais perto de \"2 por chave\" sem ninguém passar direto.";
+        }
+    }
+
+    private void UsarSugestao()
+    {
+        for (var d = 0; d < divisoes; d++)
+            DefinirVagas(d, SugestaoVagas(d));
+        AjustarDivisoes();
+    }
+
+    private static int ProximaPotenciaDe2(int n)
+    {
+        var p = 2;
+        while (p < n)
+            p *= 2;
+        return p;
+    }
+
+    // Opções: Final (2), Semifinal (4), Quartas (8), Oitavas (16)... até caber todo mundo.
+    // "Sem mata-mata" só com uma chave (aí o 1º da chave é o campeão).
+    private List<int> OpcoesVagas
+    {
+        get
+        {
+            var opcoes = new List<int>();
+            if (quantidadeChaves == 1)
+                opcoes.Add(0);
+
+            var limite = ProximaPotenciaDe2(Math.Max(2, duplas.Count));
+            for (var v = 2; v <= limite; v *= 2)
+                opcoes.Add(v);
+            return opcoes;
+        }
+    }
+
+    private static string NomeOpcao(int vagas) =>
+        vagas == 0 ? "Sem mata-mata (1º é o campeão)" : $"{ChaveService.FasesMataMata(vagas)[0]} · {vagas} duplas";
+
+    // Tamanho de cada chave: o do sorteio, ou a divisão equilibrada antes de sortear
+    private List<int> TamanhosDasChaves()
+    {
+        if (sorteio is not null)
+            return sorteio.Select(c => c.Count).ToList();
+
+        var q = Math.Max(1, quantidadeChaves);
+        return Enumerable.Range(0, q).Select(i => duplas.Count / q + (i < duplas.Count % q ? 1 : 0)).ToList();
+    }
+
+    // Explica em palavras quem se classifica com um número de vagas
+    private string Explicar(int vagasMataMata)
+    {
+        {
+            if (vagasMataMata < 2)
+                return "Sem mata-mata: o 1º colocado da chave é o campeão.";
+
+            var tamanhos = TamanhosDasChaves();
+            var restantes = vagasMataMata;
+            var completas = 0;
+            var parcial = 0;
+            var posicaoParcial = 0;
+
+            for (var pos = 0; pos < tamanhos.Max() && restantes > 0; pos++)
+            {
+                var nestaPosicao = tamanhos.Count(t => t > pos);
+                if (nestaPosicao <= restantes)
+                {
+                    completas++;
+                    restantes -= nestaPosicao;
+                }
+                else
+                {
+                    parcial = restantes;
+                    posicaoParcial = pos + 1;
+                    restantes = 0;
+                }
+            }
+
+            var partes = new List<string>();
+            if (completas == 1)
+                partes.Add(tamanhos.Count == 1 ? "o 1º colocado" : "o 1º de cada chave");
+            else if (completas > 1)
+                partes.Add(tamanhos.Count == 1 ? $"os {completas} primeiros" : $"os {completas} primeiros de cada chave");
+            if (parcial > 0)
+                partes.Add(parcial == 1 ? $"o melhor {posicaoParcial}º colocado" : $"os {parcial} melhores {posicaoParcial}º colocados");
+
+            var texto = $"Classificam {string.Join(" e ", partes)}.";
+            if (restantes > 0)
+                texto += $" Sobram {restantes} {(restantes == 1 ? "vaga" : "vagas")}: os melhores passam direto para a fase seguinte.";
+            if (vagasMataMata >= duplas.Count)
+                texto += " Todas as duplas se classificam: a fase de grupos serve só para definir os confrontos.";
+            return texto;
+        }
+    }
+
+    // ---------- Os 1ºs colocados no mata-mata ----------
+
+    private sealed record AvisoFormato(string Problema, int? Vagas, string? Solucao, int? PorChave, int ChavesComPorChave);
+
+    // "da Semifinal", "das Quartas de final" / "na Semifinal", "nas Quartas de final"
+    private static string Da(string fase) => (fase.StartsWith("Quartas") || fase.StartsWith("Oitavas") ? "das " : "da ") + fase;
+    private static string Na(string fase) => (fase.StartsWith("Quartas") || fase.StartsWith("Oitavas") ? "nas " : "na ") + fase;
+
+    // Formato ruim para os 1ºs colocados: algum fica de fora do mata-mata, ou alguns 1ºs já
+    // se enfrentam no primeiro jogo enquanto outros 1ºs pegam quem não ganhou a chave.
+    // (Com todos os classificados sendo 1ºs, todo mundo pega um 1º: isso é justo, não avisa.)
+    private AvisoFormato? AvisoDoFormato
+    {
+        get
+        {
+            var vagas = vagasMataMata;
+            var chaves = TamanhosDasChaves().Count(t => t > 0);
+            if (vagas < 2 || chaves < 2)
+                return null;
+
+            var fase = ChaveService.FasesMataMata(vagas)[0];
+            var jogos = vagas / 2;
+            var primeirosDentro = Math.Min(chaves, vagas);
+            var fora = chaves - primeirosDentro;
+            var entrePrimeiros = Math.Max(0, primeirosDentro - jogos);
+            var outros = primeirosDentro - 2 * entrePrimeiros;
+
+            string problema;
+            if (fora > 0)
+            {
+                problema = fora == 1
+                    ? $"Com {chaves} chaves, 1 primeiro colocado fica de fora do mata-mata (entram só os {vagas} melhores 1ºs)."
+                    : $"Com {chaves} chaves, {fora} primeiros colocados ficam de fora do mata-mata (entram só os {vagas} melhores 1ºs).";
+            }
+            else if (entrePrimeiros > 0 && outros > 0)
+            {
+                var jogosTexto = entrePrimeiros == 1
+                    ? $"1 jogo {Da(fase)} já é 1º contra 1º"
+                    : $"{entrePrimeiros} jogos {Da(fase)} já são 1º contra 1º";
+                var outrosTexto = outros == 1 ? "o outro 1º pega" : "os outros 1ºs pegam";
+                problema = $"Com {chaves} chaves, {jogosTexto}, enquanto {outrosTexto} quem não ganhou a chave.";
+            }
+            else
+            {
+                return null;
+            }
+
+            // Começar o mata-mata antes: todo 1º entra e pega quem não ganhou a chave
+            // (sem classificar todas as duplas)
+            int? melhor = OpcoesDivisao(0).Where(v => v >= 2 * chaves && v < duplas.Count).Select(v => (int?)v).FirstOrDefault();
+            string? solucao = null;
+            if (melhor is { } semPrimeiros)
+            {
+                solucao = $"Começando {Na(ChaveService.FasesMataMata(semPrimeiros)[0])}, nenhum 1º pega outro 1º no primeiro jogo (classificam {semPrimeiros} das {duplas.Count} duplas).";
+            }
+            else if (fora > 0)
+            {
+                melhor = OpcoesDivisao(0).Where(v => v >= chaves && v < duplas.Count).Select(v => (int?)v).FirstOrDefault();
+                if (melhor is { } todosDentro)
+                    solucao = $"Começando {Na(ChaveService.FasesMataMata(todosDentro)[0])}, todos os 1ºs entram (classificam {todosDentro} das {duplas.Count} duplas).";
+            }
+
+            // A causa é o número de chaves (3, 5, 6, 7...): com 2, 4 ou 8 chaves o cruzamento fecha em casal
+            int? porChave = null;
+            var chavesComPorChave = 0;
+            if ((chaves & (chaves - 1)) != 0)
+                (porChave, chavesComPorChave) = PorChaveQueCruzaBem();
+
+            return new AvisoFormato(problema, melhor, solucao, porChave, chavesComPorChave);
+        }
+    }
+
+    // Duplas por chave (de 3 a 10, o mais perto do atual) que deixam 2, 4, 8 ou 16 chaves
+    // com 2 classificados em cada (1º de uma chave x 2º da outra)
+    private (int? PorChave, int Chaves) PorChaveQueCruzaBem()
+    {
+        int? melhor = null;
+        var chavesDoMelhor = 0;
+        for (var porChave = 3; porChave <= 10; porChave++)
+        {
+            var chaves = ChaveService.QuantidadeDeChaves(duplas.Count, porChave);
+            if (chaves < 2 || (chaves & (chaves - 1)) != 0 || 2 * chaves >= duplas.Count)
+                continue;
+
+            if (melhor is null || Math.Abs(porChave - campeonato!.DuplasPorChave) < Math.Abs(melhor.Value - campeonato!.DuplasPorChave))
+            {
+                melhor = porChave;
+                chavesDoMelhor = chaves;
+            }
+        }
+        return (melhor, chavesDoMelhor);
+    }
+
+    // Primeiros jogos do mata-mata de uma divisão quando já dá para saber (só dependem da posição na chave):
+    // uma chave só, ou cruzamento em casal (A-B, C-D...). null quando dependem da campanha
+    // (melhores 2ºs ou 3ºs, vaga sobrando, número de chaves que não fecha em casal).
+    // Na Prata e no Bronze as posições continuam de onde a divisão de cima parou (3º A x 4º B...).
+    private List<(string A, string B)>? PrimeirosJogos(int divisao)
+    {
+        var tamanhos = TamanhosDasChaves();
+        var chaves = tamanhos.Count;
+        if (chaves == 0)
+            return null;
+
+        // As divisões de cima precisam ter levado posições inteiras (as mesmas de todas as chaves)
+        var usadas = 0;
+        for (var d = 0; d < divisao; d++)
+        {
+            if (Vagas(d) % chaves != 0)
+                return null;
+            usadas += Vagas(d) / chaves;
+        }
+
+        var vagas = Vagas(divisao);
+        if (vagas < 2 || vagas % chaves != 0)
+            return null;
+
+        var porChave = vagas / chaves;
+        if (tamanhos.Any(t => t < usadas + porChave))
+            return null;   // alguma chave não tem duplas para todas as vagas dela
+
+        var jogos = new List<(string A, string B)>();
+        if (chaves == 1)
+        {
+            // Uma chave: 1º x último classificado, 2º x penúltimo...
+            for (var i = 1; i <= vagas / 2; i++)
+                jogos.Add(($"{usadas + i}º", $"{usadas + vagas + 1 - i}º"));
+            return jogos;
+        }
+
+        if (chaves % 2 == 1 || (vagas & (vagas - 1)) != 0)
+            return null;
+
+        // Casal: 1º A x 2º B, 1º B x 2º A, 3º A x 4º B... (igual ao MataMataService)
+        for (var x = 0; x < chaves; x += 2)
+        {
+            var letraA = ChaveService.LetraChave(x);
+            var letraB = ChaveService.LetraChave(x + 1);
+            for (var posicao = 1; posicao <= porChave; posicao += 2)
+            {
+                var p = usadas + posicao;
+                if (posicao == porChave)
+                {
+                    jogos.Add(($"{p}º {letraA}", $"{p}º {letraB}"));
+                }
+                else
+                {
+                    jogos.Add(($"{p}º {letraA}", $"{p + 1}º {letraB}"));
+                    jogos.Add(($"{p}º {letraB}", $"{p + 1}º {letraA}"));
+                }
+            }
+        }
+        return jogos;
+    }
+
+    // ---------- Pódios (divisões): Ouro, Prata e Bronze ----------
+
+    // Vagas do mata-mata de cada divisão (a do Ouro é vagasMataMata)
+    private int Vagas(int divisao) => divisao == 0 ? vagasMataMata : vagasOutras[divisao];
+
+    private List<int> VagasEscolhidas => Enumerable.Range(0, divisoes).Select(Vagas).ToList();
+
+    // Quantos pódios cabem com estas duplas (cada divisão com pelo menos 3)
+    private int MaxDivisoes => Enumerable.Range(1, 3).Last(d => d == 1 || duplas.Count >= PremiacaoRegras.MinimoDuplas(d));
+
+    // Duplas que sobram para a divisão (as de cima já levaram as delas)
+    private int Sobram(int divisao)
+    {
+        var sobram = duplas.Count;
+        for (var d = 0; d < divisao; d++)
+            sobram -= Math.Min(Vagas(d), sobram);
+        return sobram;
+    }
+
+    // Duplas que não entram em nenhum mata-mata
+    private int DuplasForaDoMataMata => Math.Max(0, Sobram(divisoes));
+
+    // Opções de cada divisão. Com mais de um pódio: começa pelo menos na semifinal e deixa
+    // pelo menos 3 duplas para cada divisão de baixo.
+    private List<int> OpcoesDivisao(int divisao)
+    {
+        if (divisoes == 1)
+            return OpcoesVagas;
+
+        var sobram = Sobram(divisao);
+        var abaixo = divisoes - 1 - divisao;
+        var opcoes = new List<int>();
+        for (var v = 4; v <= ProximaPotenciaDe2(Math.Max(4, sobram)); v *= 2)
+        {
+            var entram = Math.Min(v, sobram);
+            if (entram >= PremiacaoRegras.MinimoPorDivisao && sobram - entram >= PremiacaoRegras.MinimoParaDivisoes(abaixo))
+                opcoes.Add(v);
+        }
+
+        // Nunca fica sem opção (não deveria acontecer: os pódios já são limitados pelas duplas)
+        if (!opcoes.Any())
+            opcoes.Add(4);
+        return opcoes;
+    }
+
+    // Sugestão de cada divisão: o Ouro como sempre; as de baixo pegam o maior mata-mata sem
+    // ninguém passar direto, deixando duplas para quem vem depois
+    private int SugestaoVagas(int divisao)
+    {
+        var opcoes = OpcoesDivisao(divisao);
+        if (divisao == 0)
+        {
+            var vagas = VagasSugeridas;
+            if (divisoes > 1)
+            {
+                vagas = Math.Max(4, vagas);
+                while (vagas > 4 && !opcoes.Contains(vagas))
+                    vagas /= 2;
+            }
+            return opcoes.Contains(vagas) ? vagas : opcoes.Last();
+        }
+
+        var cabe = Sobram(divisao) - PremiacaoRegras.MinimoParaDivisoes(divisoes - 1 - divisao);
+        var sugestao = 4;
+        while (sugestao * 2 <= cabe)
+            sugestao *= 2;
+        return opcoes.Contains(sugestao) ? sugestao : opcoes.First();
+    }
+
+    private bool EstaNaSugestao
+    {
+        get
+        {
+            for (var d = 0; d < divisoes; d++)
+            {
+                if (Vagas(d) != SugestaoVagas(d))
+                    return false;
+            }
+            return true;
+        }
+    }
+
+    // Depois de mudar os pódios ou uma divisão: as de baixo que ficaram impossíveis voltam para a sugestão
+    private void AjustarDivisoes()
+    {
+        divisoes = Math.Clamp(divisoes, 1, MaxDivisoes);
+        if (divisoes > 1)
+            lugaresPremiados = 3;
+
+        for (var d = 0; d < divisoes; d++)
+        {
+            if (!OpcoesDivisao(d).Contains(Vagas(d)))
+                DefinirVagas(d, SugestaoVagas(d));
+        }
+        MontarFases();
+    }
+
+    private void DefinirVagas(int divisao, int vagas)
+    {
+        if (divisao == 0)
+            vagasMataMata = vagas;
+        else
+            vagasOutras[divisao] = vagas;
+    }
+
+    private void EscolherVagas(int divisao, int vagas)
+    {
+        DefinirVagas(divisao, vagas);
+        AjustarDivisoes();
+    }
+
+    // Quem entra em cada divisão, curtinho: "1ºs e 2ºs", "3ºs + 2 melhores 4ºs", "as 6 seguintes"
+    private string QuemEntra(int divisao)
+    {
+        var tamanhos = TamanhosDasChaves();
+        var chaves = tamanhos.Count;
+        if (Vagas(divisao) < 2)
+            return chaves == 1 ? "o 1º é o campeão" : "sem mata-mata";
+
+        var tomadas = new int[chaves];
+        var incerto = false;   // uma divisão de cima levou só parte de uma posição
+
+        for (var d = 0; d <= divisao; d++)
+        {
+            var restantes = Vagas(d);
+            var partes = new List<string>();
+            var entram = 0;
+
+            while (restantes > 0)
+            {
+                var disponiveis = Enumerable.Range(0, chaves).Where(c => tomadas[c] < tamanhos[c]).ToList();
+                if (!disponiveis.Any())
+                    break;
+
+                var posicoes = disponiveis.Select(c => tomadas[c] + 1).Distinct().ToList();
+                var posicao = posicoes.Count == 1 && !incerto ? posicoes[0] : (int?)null;
+
+                if (disponiveis.Count <= restantes)
+                {
+                    partes.Add(posicao is { } p ? (chaves == 1 ? $"{p}º" : $"{p}ºs") : $"{disponiveis.Count} seguintes");
+                    foreach (var c in disponiveis)
+                        tomadas[c]++;
+                    restantes -= disponiveis.Count;
+                    entram += disponiveis.Count;
+                }
+                else
+                {
+                    partes.Add(posicao is { } p
+                        ? (restantes == 1 ? $"melhor {p}º" : $"{restantes} melhores {p}ºs")
+                        : $"{restantes} seguintes");
+                    entram += restantes;
+                    // Não dá para saber de quais chaves: daqui para baixo, só "as seguintes"
+                    foreach (var c in disponiveis.Take(restantes))
+                        tomadas[c]++;
+                    incerto = true;
+                    restantes = 0;
+                }
+            }
+
+            if (d == divisao)
+            {
+                var texto = chaves == 1 && partes.Count > 1 && !partes.Any(x => x.Contains("melhor") || x.Contains("seguintes"))
+                    ? $"{partes[0]} ao {partes[^1]}"
+                    : JuntarComE(partes);
+                var folga = Vagas(d) - entram;
+                if (folga > 0)
+                    texto += $" · {folga} {(folga == 1 ? "vaga passa" : "vagas passam")} direto";
+                return texto;
+            }
+        }
+
+        return "";
+    }
+
+    private static string JuntarComE(List<string> partes) => partes.Count switch
+    {
+        0 => "",
+        1 => partes[0],
+        _ => string.Join(", ", partes.Take(partes.Count - 1)) + " e " + partes[^1]
+    };
+
+    // Jogos da fase de grupos (cada chave: todos contra todos)
+    private int JogosNosGrupos => TamanhosDasChaves().Sum(n => n * (n - 1) / 2);
+
+    private void UsarVagas(int vagas)
+    {
+        vagasMataMata = vagas;
+        AjustarDivisoes();
+    }
+
+    private void Sortear()
+    {
+        sorteio = ChaveService.Sortear(duplas, quantidadeChaves);
+        mensagem = null;
+    }
+
+    private void Mover(DuplaResumo dupla, int de, int para)
+    {
+        if (sorteio is null || de == para)
+            return;
+
+        sorteio[de].Remove(dupla);
+        sorteio[para].Add(dupla);
+    }
+
+    private async Task ConfirmarAsync()
+    {
+        if (sorteio is null)
+            return;
+
+        if (!await PodeMexerAsync())
+            return;
+
+        salvando = true;
+        var erro = await ChaveServico.ConfirmarAsync(Codigo, sorteio, configFases, VagasEscolhidas, lugaresPremiados, disputaTerceiro);
+        salvando = false;
+
+        if (erro is not null)
+        {
+            // Outro organizador mexeu (confirmou as chaves, formou ou desfez dupla): mostra como está agora
+            if (erro == ChaveService.AvisoCampeonatoMudou)
+                await CarregarAsync();
+
+            Avisar(erro, erro: true);
+            return;
+        }
+
+        await CarregarAsync();
+        Avisar("Chaves confirmadas e jogos gerados!");
+    }
+
+    private async Task RefazerAsync()
+    {
+        confirmandoRefazer = false;
+        if (!await PodeMexerAsync())
+            return;
+
+        var erro = await ChaveServico.RefazerAsync(Codigo);
+        if (erro is not null)
+        {
+            Avisar(erro, erro: true);
+            return;
+        }
+
+        await CarregarAsync();
+        Avisar("Sorteio desfeito. Você pode sortear de novo.");
+    }
+
+    // Antes de gravar: confere de novo no banco se ainda organiza este campeonato
+    // (quem foi tirado da organização com a página aberta não consegue mais mexer)
+    private async Task<bool> PodeMexerAsync()
+    {
+        if (await Organizacao.AindaOrganizaAsync(Codigo))
+            return true;
+
+        Navegacao.NavigateTo("campeonatos?semacesso=true");
+        return false;
+    }
+
+    // Cor da linha na classificação: a divisão da dupla (com pódios) ou o verde de quem se classifica
+    private string ClasseDaLinha(int duplaCodigo)
+    {
+        if (divisaoDaDupla.Any())
+            return divisaoDaDupla.TryGetValue(duplaCodigo, out var d) ? $"linha-divisao linha-divisao-{d}" : "";
+        return classificados.Contains(duplaCodigo) ? "table-success" : "";
+    }
+
+    private void Avisar(string texto, bool erro = false)
+    {
+        mensagem = texto;
+        mensagemErro = erro;
+    }
+}

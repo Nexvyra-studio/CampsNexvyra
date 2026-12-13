@@ -1,0 +1,27 @@
+@* As duas únicas telas do QR code. Os links recarregam a página inteira de propósito
+   (data-enhance-nav="false"): cada tela abre limpa, sem carregar nada do resto do sistema. *@
+<header class="topo-ao-vivo">
+    <div class="nome">@NomeCampeonato</div>
+    <div class="ao-vivo-selo"><span class="bolinha"></span> ao vivo</div>
+</header>
+
+<nav class="abas" aria-label="Telas">
+    <a class="aba @(Atual == "placar" ? "ativa" : "")" href="@($"campeonato/{Slug}/ao-vivo{SufixoQuadra}")" data-enhance-nav="false">
+        <i class="bi bi-broadcast"></i> Placar
+    </a>
+    <a class="aba @(Atual == "tabela" ? "ativa" : "")" href="@($"campeonato/{Slug}/ao-vivo/tabela{SufixoQuadra}")" data-enhance-nav="false">
+        <i class="bi bi-table"></i> Tabela
+    </a>
+</nav>
+
+@code {
+    [Parameter, EditorRequired] public string Slug { get; set; } = string.Empty;
+    [Parameter] public string NomeCampeonato { get; set; } = string.Empty;
+    [Parameter] public string Atual { get; set; } = "placar";
+
+    // Mantém a quadra do QR ao trocar de aba
+    [Parameter] public string? Quadra { get; set; }
+
+    private string SufixoQuadra =>
+        int.TryParse(Quadra, out var codigo) ? $"?quadra={codigo}" : "";
+}

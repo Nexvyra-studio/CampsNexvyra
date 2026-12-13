@@ -1,0 +1,136 @@
+.cartao-tabela {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid #e6e6ee;
+    font-family: var(--fonte-texto, system-ui), sans-serif;
+    color: #1f2333;
+}
+
+.topo {
+    background: #0B3D91;
+    border-bottom: 5px solid #FFC83D;
+    color: #fff;
+    padding: 22px 24px;
+    text-align: center;
+}
+
+.rotulo {
+    font-size: 14px;
+    font-weight: 600;
+    opacity: 0.8;
+}
+
+.nome {
+    font-family: var(--fonte-titulo, system-ui), sans-serif;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-top: 4px;
+}
+
+.subtitulo {
+    font-size: 14px;
+    opacity: 0.85;
+    margin-top: 6px;
+}
+
+.conteudo {
+    padding: 18px;
+}
+
+.chave {
+    border: 1px solid #e6e6ee;
+    border-radius: 12px;
+    margin-bottom: 14px;
+    overflow: hidden;
+}
+
+.chave-titulo {
+    background: #E6EFFD;
+    color: #0B3D91;
+    font-family: var(--fonte-titulo, system-ui), sans-serif;
+    font-size: 19px !important;
+    font-weight: 700;
+    font-size: 16px;
+    padding: 8px 14px;
+}
+
+.chave-corpo {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr;
+    gap: 16px;
+    padding: 12px 14px;
+}
+
+@media (max-width: 600px) {
+    .chave-corpo {
+        grid-template-columns: 1fr;
+    }
+}
+
+.secao {
+    font-size: 13px;
+    font-weight: 700;
+    color: #5B6787;
+    margin-bottom: 6px;
+}
+
+.duplas {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 14px;
+}
+
+.duplas li {
+    padding: 3px 0;
+}
+
+.rodada {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0B3D91;
+    margin: 8px 0 2px;
+}
+
+.rodada:first-of-type {
+    margin-top: 0;
+}
+
+.jogo {
+    font-size: 14px;
+    padding: 3px 0;
+    border-bottom: 1px dashed #ececf2;
+}
+
+.jogo .x {
+    color: #8a8fa3;
+    margin: 0 6px;
+}
+
+.regras {
+    font-size: 12px;
+    color: #6b7084;
+    text-align: center;
+    padding-top: 4px;
+}
+
+/* Pódio no começo da imagem (campeonato encerrado) */
+.resultado {
+    background: #fffbea;
+    border: 1px solid #f6e3a1;
+    border-radius: 12px;
+    padding: 14px 16px 0;
+    margin-bottom: 18px;
+}
+
+.resultado-titulo {
+    font-family: var(--fonte-titulo, system-ui), sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: #0B3D91;
+    text-align: center;
+}

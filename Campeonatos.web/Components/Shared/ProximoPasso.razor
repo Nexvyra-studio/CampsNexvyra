@@ -1,0 +1,18 @@
+@* Cartão em destaque com a próxima coisa a fazer e o botão para fazer *@
+<section class="proximo-passo" id="proximo-passo" aria-live="polite">
+    <div class="proximo-passo-rotulo">Próximo passo</div>
+    <h2 class="proximo-passo-titulo">@Titulo</h2>
+    @if (!string.IsNullOrEmpty(Texto))
+    {
+        <p class="proximo-passo-texto">@Texto</p>
+    }
+    <div class="d-grid gap-2 d-sm-flex">
+        @ChildContent
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Titulo { get; set; } = string.Empty;
+    [Parameter] public string? Texto { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

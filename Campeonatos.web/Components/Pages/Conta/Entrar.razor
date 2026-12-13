@@ -1,0 +1,107 @@
+@page "/entrar"
+@layout LayoutConta
+@using Microsoft.AspNetCore.Identity
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject IPasswordHasher<Usuario> Hasher
+@inject NavigationManager Navegacao
+
+<PageTitle>Entrar</PageTitle>
+
+<h1 class="h2 text-center mb-1">Entrar</h1>
+<p class="text-center text-muted mb-4">Uma conta para organizar, jogar e apitar.</p>
+
+@if (erro is not null)
+{
+    <div class="alert alert-danger aviso-acao"><i class="bi bi-exclamation-triangle"></i> @erro</div>
+}
+
+<EditForm Model="Input" method="post" OnValidSubmit="EntrarAsync" FormName="entrar">
+    <DataAnnotationsValidator />
+
+    <div class="mb-3">
+        <label class="form-label">E-mail</label>
+        <InputText class="form-control" type="email" inputmode="email" autocomplete="username" @bind-Value="Input.Email" />
+        <ValidationMessage For="() => Input.Email" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Senha</label>
+        <InputText class="form-control" type="password" autocomplete="current-password" @bind-Value="Input.Senha" />
+        <ValidationMessage For="() => Input.Senha" />
+    </div>
+
+    <div class="form-check mb-4">
+        <InputCheckbox class="form-check-input" id="manter" @bind-Value="Input.ManterConectado" />
+        <label class="form-check-label" for="manter">Manter conectado</label>
+    </div>
+
+    <div class="d-grid">
+        <button type="submit" class="btn btn-primary btn-lg"><i class="bi bi-box-arrow-in-right"></i> Entrar</button>
+    </div>
+</EditForm>
+
+<div class="text-center mt-4">
+    <div class="mb-2">Ainda não tem conta?</div>
+    <div class="d-grid">
+        <a class="btn btn-outline-primary" href="@LinkComRetorno("cadastrar")"><i class="bi bi-person-plus"></i> Criar conta</a>
+    </div>
+</div>
+<p class="text-center mt-2 mb-0">
+    <a href="perto"><i class="bi bi-geo-alt"></i> Ver campeonatos perto de mim</a>
+</p>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm] private LoginFormulario Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    private string? erro;
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+    }
+
+    private async Task EntrarAsync()
+    {
+        var email = Input.Email.Trim().ToLowerInvariant();
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        var usuario = await db.Usuarios.FirstOrDefaultAsync(u => u.Email == email);
+        if (usuario is null || !SenhaConfere(usuario, Input.Senha))
+        {
+            // Mensagem genérica: não revela se o e-mail existe
+            erro = "E-mail ou senha incorretos.";
+            return;
+        }
+
+        await LoginHelper.EntrarAsync(HttpContext, usuario, Input.ManterConectado);
+
+        // Só volta para endereços do próprio sistema
+        var destino = !string.IsNullOrEmpty(ReturnUrl) && ReturnUrl.StartsWith('/') && !ReturnUrl.StartsWith("//")
+            ? ReturnUrl
+            : "/";
+        Navegacao.NavigateTo(destino);
+    }
+
+    // Mantém o ReturnUrl ao trocar para a tela de cadastro (ex.: veio do link de inscrição)
+    private string LinkComRetorno(string pagina) =>
+        string.IsNullOrEmpty(ReturnUrl) ? pagina : $"{pagina}?ReturnUrl={Uri.EscapeDataString(ReturnUrl)}";
+
+    private bool SenhaConfere(Usuario usuario, string senha)
+    {
+        try
+        {
+            var resultado = Hasher.VerifyHashedPassword(usuario, usuario.SenhaHash, senha);
+            return resultado != PasswordVerificationResult.Failed;
+        }
+        catch (FormatException)
+        {
+            // SenhaHash inválido no banco (ex: usuário de teste inserido à mão)
+            return false;
+        }
+    }
+}

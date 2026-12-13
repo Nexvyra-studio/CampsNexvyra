@@ -1,0 +1,7 @@
+.ao-vivo {
+    min-height: 100vh;
+    background: radial-gradient(ellipse at top, #0f3a85 0%, #0A1A3A 70%);
+    color: #f4f6ff;
+    font-family: var(--fonte-texto);
+    padding: 1rem 0.85rem calc(1.5rem + env(safe-area-inset-bottom));
+}

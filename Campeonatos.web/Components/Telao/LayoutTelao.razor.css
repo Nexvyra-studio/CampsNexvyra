@@ -1,0 +1,30 @@
+.telao {
+    min-height: 100vh;
+    position: relative;
+    background:
+        radial-gradient(ellipse 80% 60% at 15% 0%, rgba(47, 123, 234, 0.45), transparent 60%),
+        radial-gradient(ellipse 60% 50% at 100% 100%, rgba(255, 200, 61, 0.12), transparent 60%),
+        linear-gradient(160deg, #0d2f6e 0%, #0A1A3A 55%, #07122b 100%);
+    color: #f4f6ff;
+    font-family: var(--fonte-texto);
+    overflow: hidden;
+}
+
+/* Um brilho bem suave que atravessa a tela devagar */
+.telao::after {
+    content: "";
+    position: absolute;
+    top: -50%;
+    left: -60%;
+    width: 40%;
+    height: 200%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.035), transparent);
+    transform: rotate(18deg);
+    animation: telao-varredura 14s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes telao-varredura {
+    0% { left: -60%; }
+    60%, 100% { left: 130%; }
+}

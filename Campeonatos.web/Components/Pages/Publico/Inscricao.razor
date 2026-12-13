@@ -1,0 +1,168 @@
+@page "/campeonato/{Slug}/inscricao"
+@layout LayoutConta
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject InscricaoService Inscricoes
+@inject UsuarioAtual UsuarioAtual
+
+@* Página pública, estática (leve para sinal fraco de celular).
+   Qualquer pessoa vê o campeonato; para se inscrever precisa entrar na conta.
+   Com a conta, a inscrição é um toque: os dados vêm do cadastro. *@
+
+<PageTitle>@(campeonato is null ? "Inscrição" : $"Inscrição - {campeonato.Nome}")</PageTitle>
+
+@if (campeonato is null)
+{
+    <h1 class="h5 text-center">Campeonato não encontrado</h1>
+    <p class="text-center text-muted mb-0">Confira se o link está completo ou peça um novo ao organizador.</p>
+}
+else
+{
+    <h1 class="h2 text-center mb-1">@campeonato.Nome</h1>
+    <p class="text-center text-muted mb-1">
+        @(campeonato.Modalidade == Modalidade.Areia ? "Areia" : "Quadra")
+        @if (campeonato.DataCampeonato is not null)
+        {
+            <span> · @campeonato.DataCampeonato.Value.ToString("dd/MM/yyyy")</span>
+        }
+    </p>
+    @if (!string.IsNullOrEmpty(campeonato.Cidade))
+    {
+        <p class="text-center text-muted mb-4">
+            <i class="bi bi-geo-alt"></i> @campeonato.Cidade - @campeonato.Uf
+            @if (!string.IsNullOrWhiteSpace(campeonato.Local))
+            {
+                <br /><span class="small">@campeonato.Local</span>
+            }
+        </p>
+    }
+    else
+    {
+        <div class="mb-4"></div>
+    }
+
+    @if (inscrito)
+    {
+        <div class="alert alert-success text-center">
+            <strong class="fs-5">Você está inscrito!</strong><br />
+            Já pode escolher sua dupla entre os inscritos.
+        </div>
+        <div class="d-grid gap-2">
+            @if (DuplaService.EscolhaDuplasAberta(campeonato.Status))
+            {
+                <a class="btn btn-primary btn-lg" href="campeonato/@campeonato.Slug/duplas"><i class="bi bi-people"></i> Escolher minha dupla</a>
+            }
+            <a class="btn btn-outline-primary btn-lg" href="inscricoes"><i class="bi bi-ticket-perforated"></i> Minhas inscrições</a>
+        </div>
+    }
+    else if (!InscricaoService.InscricoesAbertasParaPublico(campeonato))
+    {
+        <div class="alert alert-warning mb-3">@MotivoFechado</div>
+        <ContatoOrganizador Nome="@organizadorNome" Telefone="@organizadorTelefone" />
+    }
+    else if (atleta is not null)
+    {
+        @* ---------- Logado: confirma com um toque ---------- *@
+        @if (campeonato.DataLimiteInscricao is not null)
+        {
+            <Dica Icone="bi-clock" Classe="mb-3">Inscrições até <strong>@campeonato.DataLimiteInscricao.Value.ToString("dd/MM/yyyy")</strong>.</Dica>
+        }
+
+        @if (erro is not null)
+        {
+            <div class="alert alert-danger aviso-acao"><i class="bi bi-exclamation-triangle"></i> @erro</div>
+        }
+
+        <p class="mb-2">Você vai se inscrever com estes dados:</p>
+        <dl class="dados-inscricao mb-4">
+            <dt>Nome</dt>
+            <dd>@atleta.Nome</dd>
+            <dt>Idade</dt>
+            <dd>@atleta.IdadeEm(Relogio.Hoje) anos</dd>
+            <dt>Telefone</dt>
+            <dd>@TelefoneFormatador.Formatar(atleta.Telefone)</dd>
+        </dl>
+
+        <div class="d-grid">
+            <button type="submit" form="form-inscricao" class="btn btn-primary btn-lg"><i class="bi bi-check2-circle"></i> Confirmar inscrição</button>
+        </div>
+    }
+    else
+    {
+        @* ---------- Sem login: convida a entrar ou criar a conta ---------- *@
+        @if (campeonato.DataLimiteInscricao is not null)
+        {
+            <Dica Icone="bi-clock" Classe="mb-3">Inscrições até <strong>@campeonato.DataLimiteInscricao.Value.ToString("dd/MM/yyyy")</strong>.</Dica>
+        }
+
+        <p class="text-center mb-3">Para se inscrever, entre na sua conta. É grátis e serve para todos os campeonatos.</p>
+        <div class="d-grid gap-2">
+            <a class="btn btn-primary btn-lg" href="@($"cadastrar?ReturnUrl={Retorno}")"><i class="bi bi-person-plus"></i> Criar conta</a>
+            <a class="btn btn-outline-primary btn-lg" href="@($"entrar?ReturnUrl={Retorno}")"><i class="bi bi-box-arrow-in-right"></i> Já tenho conta</a>
+        </div>
+    }
+
+    @* Fica sempre na página (vazio): o Blazor precisa encontrá-lo quando o POST chega,
+       mesmo que a situação tenha mudado (ex.: tocou duas vezes no botão) *@
+    <form method="post" @formname="inscricao" @onsubmit="InscreverAsync" id="form-inscricao">
+        <AntiforgeryToken />
+    </form>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+
+    private Campeonato? campeonato;
+    private Usuario? atleta;
+    private bool inscrito;
+    private string organizadorNome = string.Empty;
+    private string organizadorTelefone = string.Empty;
+    private string? erro;
+
+    // Depois de entrar/criar a conta, volta para esta página
+    private string Retorno => Uri.EscapeDataString($"/campeonato/{Slug}/inscricao");
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var dados = await db.Campeonatos
+            .AsNoTracking()
+            .Where(c => c.Slug == Slug)
+            .Select(c => new { Campeonato = c, c.Organizador.Nome, c.Organizador.Telefone })
+            .FirstOrDefaultAsync();
+
+        if (dados is null)
+            return;
+
+        campeonato = dados.Campeonato;
+        organizadorNome = dados.Nome;
+        organizadorTelefone = dados.Telefone;
+
+        if (await UsuarioAtual.ObterCodigoAsync() is { } atletaCodigo)
+        {
+            atleta = await db.Usuarios.AsNoTracking().FirstOrDefaultAsync(u => u.Codigo == atletaCodigo);
+            if (atleta is not null)
+            {
+                // Se o professor já tinha inscrito esta pessoa, a inscrição passa a ser da conta
+                await Inscricoes.VincularInscricoesAsync(atleta.Codigo);
+                inscrito = await Inscricoes.EstaInscritoAsync(campeonato.Codigo, atleta.Codigo);
+            }
+        }
+    }
+
+    private string MotivoFechado => campeonato!.Status switch
+    {
+        StatusCampeonato.Rascunho => "As inscrições ainda não foram abertas.",
+        StatusCampeonato.Inscricoes => $"As inscrições terminaram em {campeonato.DataLimiteInscricao:dd/MM/yyyy}.",
+        _ => "As inscrições deste campeonato estão encerradas."
+    };
+
+    private async Task InscreverAsync()
+    {
+        if (atleta is null || campeonato is null)
+            return;
+
+        erro = await Inscricoes.InscreverAtletaAsync(campeonato.Codigo, atleta.Codigo);
+        if (erro is null)
+            inscrito = true;
+    }
+}

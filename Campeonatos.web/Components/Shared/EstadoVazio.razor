@@ -1,0 +1,17 @@
+@* Quando ainda não tem nada para mostrar: explica e convida a agir *@
+<div class="estado-vazio">
+    <i class="bi @Icone"></i>
+    <h3>@Titulo</h3>
+    @if (!string.IsNullOrEmpty(Texto))
+    {
+        <p>@Texto</p>
+    }
+    @ChildContent
+</div>
+
+@code {
+    [Parameter] public string Icone { get; set; } = "bi-inbox";
+    [Parameter, EditorRequired] public string Titulo { get; set; } = string.Empty;
+    [Parameter] public string? Texto { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

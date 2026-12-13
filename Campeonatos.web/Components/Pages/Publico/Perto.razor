@@ -1,0 +1,185 @@
+@page "/perto"
+@layout LayoutPublico
+@using System.Globalization
+@inject DescobertaService Descoberta
+@inject MunicipioService Municipios
+
+@* Página pública: sem login, estática (leve para sinal fraco de celular).
+   Duas formas de buscar:
+   - "Usar minha localização": o js/perto.js pega o GPS e envia por POST (a posição não vai no endereço da página)
+   - Estado/cidade: formulário GET normal *@
+
+<PageTitle>Campeonatos por perto</PageTitle>
+
+<header class="mb-3">
+    <h1 class="h2 mb-1">Campeonatos por perto</h1>
+    <p class="text-muted mb-0">Campeonatos com inscrições abertas. Escolha um e se inscreva.</p>
+</header>
+
+<section class="card mb-3">
+    <div class="card-body">
+        <form method="post" @formname="perto" @onsubmit="BuscarPorLocalizacao" id="form-perto" class="mb-3">
+            <AntiforgeryToken />
+            <input type="hidden" name="lat" value="" />
+            <input type="hidden" name="lon" value="" />
+
+            <div class="d-flex flex-wrap gap-2 align-items-end">
+                <button type="button" class="btn btn-primary btn-lg flex-grow-1" data-usar-localizacao>
+                    <i class="bi bi-crosshair"></i> <span>Usar minha localização</span>
+                </button>
+                <div>
+                    <label class="form-label small mb-1" for="raio">Até</label>
+                    <select id="raio" name="raio" class="form-select form-select-lg">
+                        @foreach (var opcao in OpcoesRaio)
+                        {
+                            <option value="@opcao" selected="@(opcao == raioEscolhido)">@(opcao == 0 ? "Qualquer distância" : $"{opcao} km")</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div id="aviso-localizacao" class="alert alert-warning mt-2 mb-0 small" hidden></div>
+        </form>
+
+        <div class="separador-ou"><span>ou busque pela cidade</span></div>
+
+        <form method="get" action="perto" class="row g-2 align-items-end">
+            <div class="col-4 col-sm-3">
+                <label class="form-label small mb-1" for="uf">Estado</label>
+                <select id="uf" name="uf" class="form-select">
+                    <option value="">Todos</option>
+                    @foreach (var uf in Municipios.Ufs)
+                    {
+                        <option value="@uf" selected="@(uf == Uf)">@uf</option>
+                    }
+                </select>
+            </div>
+            <div class="col-8 col-sm-6">
+                <label class="form-label small mb-1" for="cidade">Cidade</label>
+                <input id="cidade" name="cidade" class="form-control" value="@Cidade" placeholder="Ex.: Santos" maxlength="100" autocomplete="address-level2" />
+            </div>
+            <div class="col-12 col-sm-3 d-grid">
+                <button type="submit" class="btn btn-outline-primary"><i class="bi bi-search"></i> Buscar</button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<p class="small text-muted mb-2">@Resumo</p>
+
+@if (resultados.Count == 0)
+{
+    <EstadoVazio Icone="bi-geo-alt" Titulo="Nenhum campeonato encontrado"
+                 Texto="@(filtro.PorLocalizacao ? "Tente aumentar a distância." : "Tente outra cidade ou veja todos os estados.")">
+        @if (filtro.PorLocalizacao || !string.IsNullOrEmpty(Uf) || !string.IsNullOrEmpty(Cidade))
+        {
+            <a class="btn btn-outline-primary" href="perto">Ver todos</a>
+        }
+    </EstadoVazio>
+}
+else
+{
+    <div class="d-grid gap-3">
+        @foreach (var c in resultados)
+        {
+            <a class="card text-decoration-none text-reset card-campeonato card-perto" href="campeonato/@c.Slug/inscricao">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                        <h2 class="card-title h5 mb-0">@c.Nome</h2>
+                        @if (c.DistanciaKm is not null)
+                        {
+                            <span class="badge distancia">@TextoDistancia(c.DistanciaKm.Value)</span>
+                        }
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-3 small text-muted mb-2">
+                        <span><i class="bi bi-geo-alt"></i> @c.Cidade - @c.Uf</span>
+                        @if (c.Data is not null)
+                        {
+                            <span><i class="bi bi-calendar-event"></i> @c.Data.Value.ToString("dd/MM/yyyy")</span>
+                        }
+                        <span><i class="bi @(c.Modalidade == Modalidade.Areia ? "bi-sun" : "bi-building")"></i> @(c.Modalidade == Modalidade.Areia ? "Areia" : "Quadra")</span>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(c.Local))
+                    {
+                        <div class="small mb-2 text-break"><i class="bi bi-pin-map"></i> @c.Local</div>
+                    }
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span class="small text-muted">
+                            @(c.Inscritos == 1 ? "1 inscrito" : $"{c.Inscritos} inscritos")
+                            @if (c.LimiteInscricao is not null)
+                            {
+                                <span> · inscrições até @c.LimiteInscricao.Value.ToString("dd/MM")</span>
+                            }
+                            <span> · por @c.Organizador</span>
+                        </span>
+                        <span class="fw-semibold text-primary">Ver e se inscrever <i class="bi bi-arrow-right"></i></span>
+                    </div>
+                </div>
+            </a>
+        }
+    </div>
+}
+
+@code {
+    private static readonly int[] OpcoesRaio = { 25, 50, 100, 200, 0 };
+
+    [SupplyParameterFromQuery(Name = "uf")] private string? Uf { get; set; }
+    [SupplyParameterFromQuery(Name = "cidade")] private string? Cidade { get; set; }
+
+    [SupplyParameterFromForm(FormName = "perto", Name = "lat")] private string? Lat { get; set; }
+    [SupplyParameterFromForm(FormName = "perto", Name = "lon")] private string? Lon { get; set; }
+    [SupplyParameterFromForm(FormName = "perto", Name = "raio")] private int? Raio { get; set; }
+
+    private FiltroDescoberta filtro = new();
+    private List<CampeonatoProximo> resultados = new();
+    private int raioEscolhido = 50;
+
+    protected override async Task OnInitializedAsync()
+    {
+        raioEscolhido = Raio is { } r && OpcoesRaio.Contains(r) ? r : 50;
+
+        filtro = new FiltroDescoberta { RaioKm = raioEscolhido };
+
+        if (LerCoordenada(Lat, 90) is { } lat && LerCoordenada(Lon, 180) is { } lon)
+        {
+            filtro.Latitude = lat;
+            filtro.Longitude = lon;
+        }
+        else
+        {
+            filtro.Uf = Municipios.Ufs.Contains(Uf ?? "") ? Uf : null;
+            filtro.Cidade = string.IsNullOrWhiteSpace(Cidade) ? null : Cidade.Trim();
+        }
+
+        resultados = await Descoberta.BuscarAsync(filtro);
+    }
+
+    // A busca já acontece no OnInitializedAsync; o Blazor só precisa de um método para o formulário
+    private void BuscarPorLocalizacao() { }
+
+    private static double? LerCoordenada(string? texto, double limite) =>
+        double.TryParse(texto, NumberStyles.Float, CultureInfo.InvariantCulture, out var valor) && Math.Abs(valor) <= limite
+            ? valor
+            : null;
+
+    private string Resumo
+    {
+        get
+        {
+            var quantos = resultados.Count == 1 ? "1 campeonato" : $"{resultados.Count} campeonatos";
+            if (filtro.PorLocalizacao)
+                return filtro.RaioKm > 0 ? $"{quantos} até {filtro.RaioKm} km de você" : $"{quantos}, do mais perto ao mais longe";
+            if (filtro.Cidade is not null)
+                return $"{quantos} em \"{filtro.Cidade}\"{(filtro.Uf is null ? "" : $" - {filtro.Uf}")}";
+            if (filtro.Uf is not null)
+                return $"{quantos} em {filtro.Uf}";
+            return $"{quantos} com inscrições abertas";
+        }
+    }
+
+    // A distância é até o centro da cidade do campeonato, então mostramos "~"
+    private static string TextoDistancia(double km) =>
+        km < 1 ? "menos de 1 km" : $"~{Math.Round(km):0} km";
+}
