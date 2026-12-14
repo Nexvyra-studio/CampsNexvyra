@@ -21,7 +21,7 @@ public class ConfigFase
 // Uma dupla com os nomes já prontos para mostrar
 public record DuplaResumo(int Codigo, string Nome1, string Nome2)
 {
-    public string Nome => $"{Nome1} / {Nome2}";
+    public string Nome => NomeCurto.Dupla(Nome1, Nome2);   // só os 2 primeiros nomes de cada um
 }
 
 // Um jogo gerado pelo rodízio (antes de salvar)

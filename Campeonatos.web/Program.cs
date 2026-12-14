@@ -2,6 +2,7 @@ using Campeonatos.web.Components;
 using Campeonatos.web.Data;
 using Campeonatos.web.Models;
 using Campeonatos.web.Services;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -39,7 +40,11 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromDays(30);
         options.SlidingExpiration = true;
     });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+    // Administrador do sistema: só os e-mails em "Administracao:Emails" (appsettings.json)
+    options.AddPolicy(AdministracaoService.Politica, politica => politica
+        .RequireAuthenticatedUser()
+        .RequireAssertion(c => AdministracaoService.EmailAdministrador(builder.Configuration, c.User.FindFirstValue(ClaimTypes.Email)))));
 builder.Services.AddCascadingAuthenticationState();
 
 // Serviços da aplicação
@@ -58,6 +63,7 @@ builder.Services.AddScoped<JogoService>();
 builder.Services.AddScoped<ClassificacaoService>();
 builder.Services.AddScoped<MataMataService>();
 builder.Services.AddScoped<TutorialService>();
+builder.Services.AddScoped<AdministracaoService>();
 
 // Atrás de um túnel/hospedagem (Cloudflare, Azure etc.), o sistema fica num proxy.
 // Sem isto, o app pensa que o acesso é http em localhost e os formulários falham
@@ -89,6 +95,38 @@ app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Conta com um nome só (cadastro antigo): antes de qualquer tela, pede o nome completo.
+// Nunca bloqueia telão, placar/tabela do QR, entrar/sair/cadastrar nem arquivos do site.
+app.Use(async (contexto, proximo) =>
+{
+    if (PrecisaCompletarNome(contexto))
+    {
+        var voltar = contexto.Request.Path + contexto.Request.QueryString;
+        contexto.Response.Redirect("/completar-nome?ReturnUrl=" + Uri.EscapeDataString(voltar));
+        return;
+    }
+    await proximo();
+});
+
+static bool PrecisaCompletarNome(HttpContext contexto)
+{
+    if (contexto.User.Identity?.IsAuthenticated != true || !HttpMethods.IsGet(contexto.Request.Method))
+        return false;
+
+    var caminho = contexto.Request.Path.Value ?? "/";
+    if (caminho.StartsWith("/_") || Path.HasExtension(caminho))
+        return false;
+
+    string[] livres = ["/completar-nome", "/sair", "/entrar", "/cadastrar", "/acesso-negado", "/not-found", "/error"];
+    if (livres.Any(l => caminho.Equals(l, StringComparison.OrdinalIgnoreCase) || caminho.StartsWith(l + "/", StringComparison.OrdinalIgnoreCase)))
+        return false;
+
+    if (caminho.Contains("/telao", StringComparison.OrdinalIgnoreCase) || caminho.Contains("/ao-vivo", StringComparison.OrdinalIgnoreCase))
+        return false;
+
+    return !NomeCurto.Completo(contexto.User.FindFirstValue(ClaimTypes.Name));
+}
 app.UseAntiforgery();
 
 app.MapStaticAssets();

@@ -501,25 +501,36 @@ public class JogoService
         await db.SaveChangesAsync();
     }
 
-    // Ordem da fila: fase por fase e, dentro da fase, INTERCALANDO as chaves
-    // (1º jogo da A, 1º da B, 1º da C, 2º da A, 2º da B...). Cada chave mantém a sua
-    // ordem de rodadas do rodízio; só muda a mistura entre chaves.
+    // Ordem da fila: fase por fase e, dentro da fase, INTERCALANDO as chaves:
+    // A, B, A, B... (com 3 chaves: A, B, C, A, B, C...). Cada chave mantém a ordem de rodadas do rodízio.
+    //
+    // O lugar de cada jogo é FIXO, calculado com TODOS os jogos da chave (inclusive os já jogados).
+    // Antes era calculado só com os que faltavam: a chave A sempre empatava em 1º e ganhava,
+    // e as quadras ficavam jogando A, A, B, A, A, B... (a chave B ficava para trás).
+    //
+    // Lugar = (posição na chave + 0,5) / jogos da chave: chaves do mesmo tamanho ficam exatamente
+    // A, B, A, B; se uma chave tem mais jogos, ela ganha um jogo a mais de vez em quando e todas
+    // terminam juntas (sem sobrar uma sequência só da chave maior com quadra parada no fim).
     private static async Task<List<int>> CodigosDaFilaAsync(CampeonatoContext db, int campeonatoCodigo)
     {
-        var itens = await db.Partidas
-            .Where(p => p.Fase.CampeonatoCodigo == campeonatoCodigo && p.Status == StatusPartida.Aguardando && p.QuadraCodigo == null)
-            .Select(p => new { p.Codigo, FaseOrdem = p.Fase.Ordem, p.Rodada, p.ChaveCodigo })
+        var todos = await db.Partidas
+            .Where(p => p.Fase.CampeonatoCodigo == campeonatoCodigo)
+            .Select(p => new { p.Codigo, FaseOrdem = p.Fase.Ordem, p.Rodada, p.ChaveCodigo, p.Status, p.QuadraCodigo })
             .ToListAsync();
 
-        return itens
-            .GroupBy(i => new { i.FaseOrdem, i.ChaveCodigo })
-            .SelectMany(chave => chave
-                .OrderBy(i => i.Rodada).ThenBy(i => i.Codigo)
-                .Select((item, posicao) => new { item, posicao }))
-            .OrderBy(x => x.item.FaseOrdem)
-            .ThenBy(x => x.posicao)
-            .ThenBy(x => x.item.ChaveCodigo ?? 0)
-            .Select(x => x.item.Codigo)
+        return todos
+            .GroupBy(p => new { p.FaseOrdem, p.ChaveCodigo })
+            .SelectMany(chave =>
+            {
+                var daChave = chave.OrderBy(p => p.Rodada).ThenBy(p => p.Codigo).ToList();
+                return daChave.Select((p, posicao) => new { p, Lugar = (posicao + 0.5) / daChave.Count });
+            })
+            .Where(x => x.p.Status == StatusPartida.Aguardando && x.p.QuadraCodigo == null)
+            .OrderBy(x => x.p.FaseOrdem)
+            .ThenBy(x => x.Lugar)
+            .ThenBy(x => x.p.ChaveCodigo ?? 0)
+            .ThenBy(x => x.p.Codigo)
+            .Select(x => x.p.Codigo)
             .ToList();
     }
 
@@ -576,8 +587,8 @@ public class JogoService
                 Partida = p,
                 p.Fase,
                 Chave = p.Chave != null ? p.Chave.Nome : null,
-                A = p.DuplaA.Jogador1.Nome + " / " + p.DuplaA.Jogador2.Nome,
-                B = p.DuplaB.Jogador1.Nome + " / " + p.DuplaB.Jogador2.Nome
+                A = NomeCurto.Dupla(p.DuplaA.Jogador1.Nome, p.DuplaA.Jogador2.Nome),
+                B = NomeCurto.Dupla(p.DuplaB.Jogador1.Nome, p.DuplaB.Jogador2.Nome)
             })
             .FirstOrDefaultAsync();
 

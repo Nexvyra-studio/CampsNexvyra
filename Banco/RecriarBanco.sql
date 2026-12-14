@@ -368,3 +368,63 @@ CREATE INDEX IX_Partida_DuplaBCodigo         ON Partida (DuplaBCodigo);
 -- Mata-mata (ChaveCodigo nulo): nunca dois jogos na mesma posição da mesma fase
 CREATE UNIQUE INDEX UX_Partida_MataMata_Posicao ON Partida (FaseCodigo, Rodada) WHERE ChaveCodigo IS NULL;
 GO
+
+/* ---------------------------------------------------------
+   Pastas (schemas): as tabelas do campeonato ficam em "camp"
+   (igual ao OrganizarTabelasCampeonato.sql). Os nomes antigos
+   continuam como atalho (sinônimo) para os scripts de teste.
+   --------------------------------------------------------- */
+IF SCHEMA_ID('camp') IS NULL
+    EXEC ('CREATE SCHEMA camp AUTHORIZATION dbo');
+GO
+
+DECLARE @mover TABLE (Ordem INT, Antigo SYSNAME, Novo SYSNAME);
+INSERT @mover VALUES
+    (1, 'Campeonato',    'Campeonato'),
+    (2, 'Jogador',       'Inscricao'),      -- muda o nome: é a inscrição de um usuário no campeonato
+    (3, 'Chave',         'Chave'),
+    (4, 'Dupla',         'Dupla'),          -- o gatilho TR_Dupla_JogadorUnico vai junto
+    (5, 'Fase',          'Fase'),
+    (6, 'Quadra',        'Quadra'),
+    (7, 'Arbitro',       'Arbitro'),        -- depois vira camp.Equipe (outra etapa)
+    (8, 'Coorganizador', 'Coorganizador');  -- depois vira camp.Equipe (outra etapa)
+
+DECLARE @antigo SYSNAME, @novo SYSNAME, @sql NVARCHAR(MAX), @msg NVARCHAR(400);
+DECLARE tabelas CURSOR LOCAL FAST_FORWARD FOR SELECT Antigo, Novo FROM @mover ORDER BY Ordem;
+OPEN tabelas;
+FETCH NEXT FROM tabelas INTO @antigo, @novo;
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    -- Ainda está em dbo: muda de pasta (com dados, índices, ligações e gatilhos) e, se for o caso, de nome
+    IF OBJECT_ID(N'dbo.' + QUOTENAME(@antigo), N'U') IS NOT NULL
+    BEGIN
+        IF OBJECT_ID(N'camp.' + QUOTENAME(@novo)) IS NOT NULL
+        BEGIN
+            SET @msg = N'Já existe camp.' + @novo + N' e também dbo.' + @antigo + N'. Nada foi alterado.';
+            RAISERROR(@msg, 16, 1);
+        END
+
+        SET @sql = N'ALTER SCHEMA camp TRANSFER dbo.' + QUOTENAME(@antigo) + N';';
+        EXEC (@sql);
+
+        IF @novo <> @antigo
+        BEGIN
+            SET @sql = N'camp.' + QUOTENAME(@antigo);
+            EXEC sp_rename @sql, @novo, 'OBJECT';
+        END
+
+        PRINT N'dbo.' + @antigo + N'  ->  camp.' + @novo;
+    END
+
+    -- Atalho com o nome antigo: scripts antigos e a versão anterior do sistema continuam funcionando
+    IF OBJECT_ID(N'dbo.' + QUOTENAME(@antigo)) IS NULL
+    BEGIN
+        SET @sql = N'CREATE SYNONYM dbo.' + QUOTENAME(@antigo) + N' FOR camp.' + QUOTENAME(@novo) + N';';
+        EXEC (@sql);
+    END
+
+    FETCH NEXT FROM tabelas INTO @antigo, @novo;
+END
+CLOSE tabelas;
+DEALLOCATE tabelas;
+GO

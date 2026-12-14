@@ -1,0 +1,152 @@
+@page "/admin"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject AdministracaoService Servico
+
+@* Só para o administrador do sistema. Para os outros, parece que a página não existe. *@
+
+@if (ehAdmin is null)
+{
+    <PageTitle>Carregando...</PageTitle>
+    <p class="text-muted">Carregando...</p>
+}
+else if (ehAdmin == false)
+{
+    <PageTitle>Página não encontrada</PageTitle>
+    <EstadoVazio Icone="bi-signpost-split" Titulo="Página não encontrada">
+        <a class="btn btn-primary" href="">Ir para o início</a>
+    </EstadoVazio>
+}
+else
+{
+    <PageTitle>Administração</PageTitle>
+    <CabecalhoPagina Titulo="Administração" />
+
+    <section class="card mb-4">
+        <div class="card-body">
+            <h2 class="secao-titulo"><i class="bi bi-database"></i> Backup do banco</h2>
+
+            <div class="chips-info mb-3">
+                <span><i class="bi bi-archive"></i> <strong>@(situacao?.Arquivos.Count ?? 0)</strong> @((situacao?.Arquivos.Count ?? 0) == 1 ? "backup" : "backups")</span>
+                @if (situacao?.Arquivos.FirstOrDefault() is { } ultimo)
+                {
+                    <span><i class="bi bi-clock-history"></i> último @Quando(ultimo.Data)</span>
+                }
+                @if (situacao?.BytesLivres is long livres)
+                {
+                    <span class="@(livres < 5L * 1024 * 1024 * 1024 ? "text-danger" : "")"><i class="bi bi-hdd"></i> <strong>@Tamanho(livres)</strong> livres</span>
+                }
+                <span title="Pasta no servidor"><i class="bi bi-folder2"></i> @Servico.PastaBackup</span>
+            </div>
+
+            <button type="button" class="btn btn-primary btn-lg" disabled="@criando" @onclick="CriarBackup">
+                @if (criando)
+                {
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <span>Criando...</span>
+                }
+                else
+                {
+                    <i class="bi bi-database-down"></i> <span>Criar backup agora</span>
+                }
+            </button>
+
+            @if (resultado is { Ok: true } r)
+            {
+                <div class="alert alert-success mt-3 mb-0 aviso-acao">
+                    <i class="bi bi-check2-circle"></i> <strong>Backup criado</strong>
+                    @if (r.Arquivo is { } a)
+                    {
+                        <span> · @a.Nome · @Tamanho(a.Bytes)</span>
+                    }
+                    @if (r.Tempo is { } t)
+                    {
+                        <span> · @t.TotalSeconds.ToString("0.0")s</span>
+                    }
+                </div>
+            }
+            else if (resultado is { Ok: false } falha)
+            {
+                <div class="alert alert-danger mt-3 mb-0 aviso-acao"><i class="bi bi-x-circle"></i> @falha.Mensagem</div>
+            }
+
+            @if (situacao?.Problema is { } problema)
+            {
+                <div class="dica atencao mt-3"><i class="bi bi-exclamation-triangle"></i> @problema</div>
+            }
+
+            @if (situacao is { Arquivos.Count: > 0 })
+            {
+                <div class="table-responsive mt-3">
+                    <table class="table table-sm align-middle mb-0">
+                        <tbody>
+                            @foreach (var b in situacao.Arquivos.Take(QuantosMostrar))
+                            {
+                                <tr>
+                                    <td><i class="bi bi-file-earmark-zip text-primary"></i> @b.Data.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td class="text-end text-muted">@Tamanho(b.Bytes)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (situacao.Arquivos.Count > QuantosMostrar)
+                {
+                    <div class="small text-muted mt-1">+@(situacao.Arquivos.Count - QuantosMostrar) mais antigos na pasta</div>
+                }
+            }
+
+            <div class="small text-muted mt-3"><i class="bi bi-usb-drive"></i> Copie de vez em quando para um pendrive ou nuvem</div>
+        </div>
+    </section>
+}
+
+@code {
+    private const int QuantosMostrar = 10;
+
+    private bool? ehAdmin;
+    private bool criando;
+    private AdministracaoService.SituacaoBackup? situacao;
+    private AdministracaoService.ResultadoBackup? resultado;
+
+    protected override async Task OnInitializedAsync()
+    {
+        ehAdmin = await Servico.EhAdministradorAsync();
+        if (ehAdmin == true)
+            situacao = await Servico.ListarAsync();
+    }
+
+    private async Task CriarBackup()
+    {
+        if (criando) return;
+        criando = true;
+        resultado = null;
+        StateHasChanged();
+        try
+        {
+            resultado = await Servico.CriarBackupAsync();
+            situacao = await Servico.ListarAsync();
+        }
+        finally
+        {
+            criando = false;
+        }
+    }
+
+    private static string Tamanho(long bytes) => bytes switch
+    {
+        >= 1024L * 1024 * 1024 => $"{bytes / (1024.0 * 1024 * 1024):0.#} GB",
+        >= 1024L * 1024 => $"{bytes / (1024.0 * 1024):0.#} MB",
+        _ => $"{Math.Max(1, bytes / 1024)} KB"
+    };
+
+    private static string Quando(DateTime data)
+    {
+        var dias = (DateTime.Today - data.Date).Days;
+        return dias switch
+        {
+            0 => $"hoje {data:HH:mm}",
+            1 => $"ontem {data:HH:mm}",
+            _ => $"há {dias} dias"
+        };
+    }
+}

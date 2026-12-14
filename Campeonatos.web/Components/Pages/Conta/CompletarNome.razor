@@ -1,0 +1,93 @@
+@page "/completar-nome"
+@layout LayoutConta
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject IDbContextFactory<CampeonatoContext> DbFactory
+@inject UsuarioAtual UsuarioAtual
+@inject NavigationManager Navegacao
+
+@* Contas antigas com um nome só: o sistema manda para cá antes de qualquer tela (Program.cs).
+   Salva o nome completo na conta e nas inscrições da pessoa e renova o login com o nome novo. *@
+
+<PageTitle>Seu nome completo</PageTitle>
+
+<h1 class="h2 text-center mb-1">Seu nome completo</h1>
+<p class="text-center text-muted mb-4"><i class="bi bi-person-vcard"></i> Nome e sobrenome para continuar</p>
+
+<EditForm Model="Input" method="post" OnValidSubmit="SalvarAsync" FormName="completar-nome">
+    <DataAnnotationsValidator />
+
+    <div class="mb-3">
+        <InputText class="form-control form-control-lg" autocomplete="name" placeholder="Ex.: Gabriel da Silva" @bind-Value="Input.Nome" />
+        <ValidationMessage For="() => Input.Nome" />
+    </div>
+
+    <div class="d-grid">
+        <button type="submit" class="btn btn-primary btn-lg"><i class="bi bi-check2"></i> Salvar e continuar</button>
+    </div>
+</EditForm>
+
+<p class="small text-muted text-center mt-3 mb-0"><i class="bi bi-trophy"></i> Nos jogos aparecem só os 2 primeiros nomes</p>
+
+<form action="sair" method="post" class="text-center mt-2">
+    <AntiforgeryToken />
+    <button type="submit" class="btn btn-link btn-sm text-muted">Sair</button>
+</form>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm] private CompletarNomeFormulario? Input { get; set; }
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Input is not null)
+            return;
+
+        // Abre já com o nome que está na conta
+        Input = new();
+        var codigo = await UsuarioAtual.ObterCodigoAsync();
+        await using var db = await DbFactory.CreateDbContextAsync();
+        Input.Nome = await db.Usuarios.Where(u => u.Codigo == codigo).Select(u => u.Nome).FirstOrDefaultAsync() ?? "";
+    }
+
+    private async Task SalvarAsync()
+    {
+        var codigo = await UsuarioAtual.ObterCodigoAsync();
+        if (codigo is null)
+        {
+            Navegacao.NavigateTo("/entrar");
+            return;
+        }
+
+        var nome = NomeCurto.Limpar(Input!.Nome);
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var usuario = await db.Usuarios.FirstOrDefaultAsync(u => u.Codigo == codigo);
+        if (usuario is null)
+        {
+            Navegacao.NavigateTo("/entrar");
+            return;
+        }
+
+        // Conta e inscrições da pessoa com o mesmo nome
+        usuario.Nome = nome;
+        var inscricoes = await db.Jogadores.Where(j => j.UsuarioCodigo == codigo).ToListAsync();
+        foreach (var inscricao in inscricoes)
+            inscricao.Nome = nome;
+        await db.SaveChangesAsync();
+
+        // Login renovado com o nome novo (mantém o "manter conectado" de antes)
+        var atual = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        await LoginHelper.EntrarAsync(HttpContext, usuario, atual.Properties?.IsPersistent ?? false);
+
+        // Só volta para endereços do próprio sistema
+        var destino = !string.IsNullOrEmpty(ReturnUrl) && ReturnUrl.StartsWith('/') && !ReturnUrl.StartsWith("//") && !ReturnUrl.StartsWith("/\\")
+            ? ReturnUrl
+            : "/";
+        Navegacao.NavigateTo(destino);
+    }
+}

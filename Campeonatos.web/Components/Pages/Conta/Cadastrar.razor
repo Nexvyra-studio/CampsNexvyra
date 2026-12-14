@@ -25,7 +25,7 @@
 
     <div class="mb-3">
         <label class="form-label">Nome completo</label>
-        <InputText class="form-control" autocomplete="name" @bind-Value="Input.Nome" />
+        <InputText class="form-control" autocomplete="name" placeholder="Ex.: Gabriel da Silva" @bind-Value="Input.Nome" />
         <ValidationMessage For="() => Input.Nome" />
     </div>
 
@@ -122,7 +122,7 @@
 
         var usuario = new Usuario
         {
-            Nome = Input.Nome.Trim(),
+            Nome = NomeCurto.Limpar(Input.Nome),
             Email = email,
             Cpf = cpf,
             Telefone = CpfValidador.SomenteNumeros(Input.Telefone),

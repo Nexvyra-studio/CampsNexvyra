@@ -111,8 +111,8 @@ public class AoVivoService
                 p.DuplaACodigo,
                 p.DuplaVencedoraCodigo,
                 p.Fase,
-                A = p.DuplaA.Jogador1.Nome + " / " + p.DuplaA.Jogador2.Nome,
-                B = p.DuplaB.Jogador1.Nome + " / " + p.DuplaB.Jogador2.Nome,
+                A = NomeCurto.Dupla(p.DuplaA.Jogador1.Nome, p.DuplaA.Jogador2.Nome),
+                B = NomeCurto.Dupla(p.DuplaB.Jogador1.Nome, p.DuplaB.Jogador2.Nome),
                 Quadra = p.Quadra != null ? p.Quadra.Nome : null
             })
             .ToListAsync();

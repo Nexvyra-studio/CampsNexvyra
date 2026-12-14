@@ -33,6 +33,7 @@ else
     <form method="post" @formname="placar" @onsubmit="ExecutarAsync" data-enhance>
         <AntiforgeryToken />
         <input type="hidden" name="estado" value="@Estado" />
+        <input type="hidden" name="lados" value="@Lados" />
 
         @if (perguntaQuadras is not null)
         {
@@ -171,48 +172,59 @@ else
             }
             else if (jogo.SetAtual is { } set)
             {
-                @* ---------- Placar ---------- *@
-                <div class="text-center small text-muted mb-2">
-                    Set @set.Numero · até @jogo.PontosDoSet pontos
-                    @if (jogo.Fase.MelhorDe > 1)
+                @* ---------- Placar: sempre deitado (no celular em pé, a tela já aparece girada) ---------- *@
+                var invertido = Invertido;
+                var esquerda = invertido ? 'B' : 'A';
+                var direita = invertido ? 'A' : 'B';
+                <div class="juiz-paisagem">
+                    <div class="juiz-topo">
+                        <button type="submit" name="comando" value="sair" class="juiz-icone" title="Trocar de quadra" aria-label="Trocar de quadra"><i class="bi bi-arrow-left"></i></button>
+                        <div class="juiz-info">
+                            <strong>@quadra.Nome</strong>
+                            <span class="juiz-chip">Set @set.Numero · até @jogo.PontosDoSet</span>
+                            @if (jogo.Fase.MelhorDe > 1)
+                            {
+                                <span class="juiz-chip">Sets @Sets(esquerda) x @Sets(direita)</span>
+                            }
+                            @foreach (var s in jogo.Sets.Where(s => s.Numero < set.Numero))
+                            {
+                                <span class="juiz-chip juiz-chip-claro">@($"S{s.Numero} {Pontos(s, esquerda)}-{Pontos(s, direita)}")</span>
+                            }
+                        </div>
+                        <button type="submit" name="comando" value="lados" class="juiz-trocar @(HoraDeTrocar ? "agora" : "")">
+                            <i class="bi bi-arrow-left-right"></i> <span>@(HoraDeTrocar ? "Trocar de lado!" : "Trocar lados")</span>
+                        </button>
+                    </div>
+
+                    @if (erro is not null)
                     {
-                        <span> · Sets @jogo.SetsA x @jogo.SetsB</span>
+                        <div class="juiz-erro"><i class="bi bi-exclamation-triangle"></i> @erro</div>
                     }
-                </div>
 
-                <div class="placar-lado mb-2">
-                    <div class="placar-nome">@jogo.NomeA</div>
-                    <div class="placar-pontos">@set.PontosDuplaA</div>
-                    <button type="submit" name="comando" value="A+" class="btn btn-primary placar-mais">+1</button>
-                    <button type="submit" name="comando" value="A-" class="btn btn-link btn-sm placar-menos" disabled="@(set.PontosDuplaA == 0)">tirar 1 ponto</button>
-                </div>
-
-                <div class="placar-lado mb-3">
-                    <div class="placar-nome">@jogo.NomeB</div>
-                    <div class="placar-pontos">@set.PontosDuplaB</div>
-                    <button type="submit" name="comando" value="B+" class="btn btn-danger placar-mais">+1</button>
-                    <button type="submit" name="comando" value="B-" class="btn btn-link btn-sm placar-menos" disabled="@(set.PontosDuplaB == 0)">tirar 1 ponto</button>
-                </div>
-
-                @if (jogo.VencedorSetAtual is { } lado)
-                {
-                    <div class="alert alert-warning text-center mb-2">
-                        Set para <strong>@(lado == 'A' ? jogo.NomeA : jogo.NomeB)</strong>
-                    </div>
-                    <div class="d-grid mb-2">
-                        <button type="submit" name="comando" value="encerrarset" class="btn btn-warning btn-lg fw-bold">Encerrar set</button>
-                    </div>
-                }
-
-                @if (jogo.Sets.Count > 1)
-                {
-                    <div class="small text-muted text-center">
-                        @foreach (var s in jogo.Sets.Where(s => s.Numero < set.Numero))
+                    <div class="juiz-lados">
+                        @foreach (var time in new[] { esquerda, direita })
                         {
-                            <span class="me-2">Set @s.Numero: @s.PontosDuplaA x @s.PontosDuplaB</span>
+                            @if (time == direita)
+                            {
+                                <div class="juiz-x" aria-hidden="true">×</div>
+                            }
+                            <div class="juiz-lado @(time == 'A' ? "time-a" : "time-b")">
+                                <div class="juiz-nome">@(time == 'A' ? jogo.NomeA : jogo.NomeB)</div>
+                                <div class="juiz-pontos">@Pontos(set, time)</div>
+                                <button type="submit" name="comando" value="@($"{time}+")" class="juiz-mais">+1</button>
+                                <button type="submit" name="comando" value="@($"{time}-")" class="juiz-menos" disabled="@(Pontos(set, time) == 0)">− tirar 1</button>
+                            </div>
                         }
                     </div>
-                }
+
+                    @if (jogo.VencedorSetAtual is { } lado)
+                    {
+                        <div class="juiz-fim-set">
+                            <span><i class="bi bi-flag-fill"></i> Set para <strong>@(lado == 'A' ? jogo.NomeA : jogo.NomeB)</strong></span>
+                            <button type="submit" name="comando" value="encerrarset" class="btn btn-warning fw-bold">Encerrar set</button>
+                        </div>
+                    }
+                </div>
             }
         }
     </form>
@@ -223,6 +235,7 @@ else
 
     [SupplyParameterFromForm(FormName = "placar", Name = "comando")] private string? Comando { get; set; }
     [SupplyParameterFromForm(FormName = "placar", Name = "estado")] private string? EstadoEnviado { get; set; }
+    [SupplyParameterFromForm(FormName = "placar", Name = "lados")] private string? LadosEnviado { get; set; }
 
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
@@ -247,6 +260,51 @@ else
         $"Sets de {jogo.Fase.PontosPorSet} pontos" +
         (jogo.Fase.MelhorDe > 1 ? $", melhor de {jogo.Fase.MelhorDe} (set decisivo até {PlacarRegras.PontosDoSet(jogo.Fase, jogo.Fase.MelhorDe)})" : ", 1 set") +
         (jogo.Fase.DiferencaMinima ? ", vantagem de 2" : "");
+
+    // ---------- Lados do placar (só na tela do juiz; não muda nada no jogo) ----------
+    // "partida:invertido:set:pontos": B na esquerda quando invertido = 1. Set e pontos de quando trocou,
+    // para o aviso "Trocar de lado!" sumir depois que o juiz já trocou naquele placar.
+    private bool trocarLados;
+
+    private string[] LadosAnteriores => jogo is not null && (LadosEnviado ?? "").Split(':') is { Length: 4 } p
+                                        && p[0] == jogo.Partida.Codigo.ToString() ? p : [];
+
+    private bool Invertido => (LadosAnteriores is { Length: 4 } p && p[1] == "1") != trocarLados;
+
+    private int TotalDoSet => jogo?.SetAtual is { } s ? s.PontosDuplaA + s.PontosDuplaB : 0;
+
+    private string Lados
+    {
+        get
+        {
+            if (jogo is null) return "";
+            if (trocarLados)
+                return $"{jogo.Partida.Codigo}:{(Invertido ? 1 : 0)}:{jogo.SetAtual?.Numero ?? 0}:{TotalDoSet}";
+            return LadosAnteriores is { Length: 4 } p
+                ? string.Join(':', p)
+                : $"{jogo.Partida.Codigo}:0:0:-1";
+        }
+    }
+
+    // Vôlei de praia: troca de lado a cada 7 pontos somados (5 no set até 15). Só um lembrete.
+    private bool HoraDeTrocar
+    {
+        get
+        {
+            if (campeonato?.Modalidade != Modalidade.Areia || jogo?.SetAtual is not { } s || jogo.VencedorSetAtual is not null)
+                return false;
+            var total = TotalDoSet;
+            var cada = jogo.PontosDoSet >= 21 ? 7 : 5;
+            if (total == 0 || total % cada != 0)
+                return false;
+            // Já trocou neste placar
+            var p = Lados.Split(':');
+            return !(p.Length == 4 && p[2] == s.Numero.ToString() && p[3] == total.ToString());
+        }
+    }
+
+    private int Sets(char lado) => lado == 'A' ? jogo!.SetsA : jogo!.SetsB;
+    private static int Pontos(SetPartida s, char lado) => lado == 'A' ? s.PontosDuplaA : s.PontosDuplaB;
 
     private string NomeCookie => $"arbitro-{campeonato!.Codigo}";
 
@@ -368,6 +426,10 @@ else
 
         switch (Comando)
         {
+            case "lados":
+                // Só inverte o desenho do placar (nada é gravado)
+                trocarLados = true;
+                return;
             case "opcoes":
                 if (jogo is not null && !jogo.Comecou)
                 {

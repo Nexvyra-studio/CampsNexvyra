@@ -46,7 +46,7 @@ public class CampeonatoContext : DbContext
         // ---------- Arbitro ----------
         modelBuilder.Entity<Arbitro>(e =>
         {
-            e.ToTable("Arbitro");
+            e.ToTable("Arbitro", "camp");
             e.HasKey(a => a.Codigo);
             e.HasIndex(a => new { a.CampeonatoCodigo, a.UsuarioCodigo }).IsUnique();
 
@@ -64,7 +64,7 @@ public class CampeonatoContext : DbContext
         // ---------- Coorganizador ----------
         modelBuilder.Entity<Coorganizador>(e =>
         {
-            e.ToTable("Coorganizador");
+            e.ToTable("Coorganizador", "camp");
             e.HasKey(o => o.Codigo);
             e.HasIndex(o => new { o.CampeonatoCodigo, o.UsuarioCodigo }).IsUnique();
 
@@ -82,7 +82,7 @@ public class CampeonatoContext : DbContext
         // ---------- Campeonato ----------
         modelBuilder.Entity<Campeonato>(e =>
         {
-            e.ToTable("Campeonato");
+            e.ToTable("Campeonato", "camp");
             e.HasKey(c => c.Codigo);
             e.Property(c => c.Nome).HasMaxLength(150);
             e.Property(c => c.Slug).HasMaxLength(150);
@@ -104,7 +104,7 @@ public class CampeonatoContext : DbContext
         // ---------- Jogador ----------
         modelBuilder.Entity<Jogador>(e =>
         {
-            e.ToTable("Jogador");
+            e.ToTable("Inscricao", "camp");   // tabela era "Jogador"
             e.HasKey(j => j.Codigo);
             e.Property(j => j.Nome).HasMaxLength(150);
             e.Property(j => j.Cpf).HasMaxLength(11).IsFixedLength().IsUnicode(false);
@@ -125,7 +125,7 @@ public class CampeonatoContext : DbContext
         // ---------- Chave ----------
         modelBuilder.Entity<Chave>(e =>
         {
-            e.ToTable("Chave");
+            e.ToTable("Chave", "camp");
             e.HasKey(c => c.Codigo);
             e.Property(c => c.Nome).HasMaxLength(50);
 
@@ -140,7 +140,7 @@ public class CampeonatoContext : DbContext
         {
             // Avisa o EF que a tabela tem gatilho (TR_Dupla_JogadorUnico: jogador em uma dupla só).
             // Sem isso o EF grava com OUTPUT e o SQL Server recusa em tabela com gatilho.
-            e.ToTable("Dupla", t => t.HasTrigger("TR_Dupla_JogadorUnico"));
+            e.ToTable("Dupla", "camp", t => t.HasTrigger("TR_Dupla_JogadorUnico"));
             e.HasKey(d => d.Codigo);
 
             e.HasOne(d => d.Campeonato)
@@ -167,7 +167,7 @@ public class CampeonatoContext : DbContext
         // ---------- Fase ----------
         modelBuilder.Entity<Fase>(e =>
         {
-            e.ToTable("Fase");
+            e.ToTable("Fase", "camp");
             e.HasKey(f => f.Codigo);
             e.Property(f => f.Nome).HasMaxLength(50);
             e.Property(f => f.Chaveamento).IsUnicode(false);   // varchar(max): cabe qualquer tamanho de mata-mata
@@ -181,7 +181,7 @@ public class CampeonatoContext : DbContext
         // ---------- Quadra ----------
         modelBuilder.Entity<Quadra>(e =>
         {
-            e.ToTable("Quadra");
+            e.ToTable("Quadra", "camp");
             e.HasKey(q => q.Codigo);
             e.Property(q => q.Nome).HasMaxLength(50);
 

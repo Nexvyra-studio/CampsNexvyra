@@ -21,6 +21,11 @@
         <NavLink class="item item-destaque" href="campeonatos/novo">
             <i class="bi bi-plus-lg"></i> <span>Novo campeonato</span>
         </NavLink>
+        <AuthorizeView Policy="@AdministracaoService.Politica">
+            <NavLink class="item" href="admin" Match="NavLinkMatch.All">
+                <i class="bi bi-shield-lock"></i> <span>Administração</span>
+            </NavLink>
+        </AuthorizeView>
     </nav>
 
     <AuthorizeView>

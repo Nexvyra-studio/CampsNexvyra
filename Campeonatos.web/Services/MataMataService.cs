@@ -952,7 +952,7 @@ public class MataMataService
         // O Select monta o nome dentro da consulta (os jogadores vêm junto do banco)
         var nomes = await db.Duplas.AsNoTracking()
             .Where(d => d.CampeonatoCodigo == campeonatoCodigo)
-            .Select(d => new { d.Codigo, Nome = d.Jogador1.Nome + " / " + d.Jogador2.Nome })
+            .Select(d => new { d.Codigo, Nome = NomeCurto.Dupla(d.Jogador1.Nome, d.Jogador2.Nome) })
             .ToDictionaryAsync(d => d.Codigo, d => d.Nome);
 
         var faseCodigos = todasAsFases.Select(f => f.Codigo).ToList();
@@ -1047,7 +1047,7 @@ public class MataMataService
 
         var nomes = await db.Duplas.AsNoTracking()
             .Where(d => d.CampeonatoCodigo == campeonato.Codigo)
-            .Select(d => new { d.Codigo, Nome = d.Jogador1.Nome + " / " + d.Jogador2.Nome })
+            .Select(d => new { d.Codigo, Nome = NomeCurto.Dupla(d.Jogador1.Nome, d.Jogador2.Nome) })
             .ToDictionaryAsync(d => d.Codigo, d => d.Nome);
 
         var fases = await db.Fases.AsNoTracking()
@@ -1112,7 +1112,7 @@ public class MataMataService
     {
         var nomes = await db.Duplas.AsNoTracking()
             .Where(d => d.CampeonatoCodigo == campeonato.Codigo)
-            .Select(d => new { d.Codigo, Nome = d.Jogador1.Nome + " / " + d.Jogador2.Nome })
+            .Select(d => new { d.Codigo, Nome = NomeCurto.Dupla(d.Jogador1.Nome, d.Jogador2.Nome) })
             .ToDictionaryAsync(d => d.Codigo, d => d.Nome);
 
         var fases = await db.Fases.AsNoTracking()
@@ -1191,7 +1191,7 @@ public class MataMataService
         var final = await db.Partidas.AsNoTracking()
             .Where(p => p.Fase.CampeonatoCodigo == campeonatoCodigo && p.Fase.Tipo == TipoFase.Eliminatoria && p.DuplaVencedoraCodigo != null)
             .OrderByDescending(p => p.Fase.Ordem)
-            .Select(p => p.DuplaVencedora!.Jogador1.Nome + " / " + p.DuplaVencedora.Jogador2.Nome)
+            .Select(p => NomeCurto.Dupla(p.DuplaVencedora!.Jogador1.Nome, p.DuplaVencedora.Jogador2.Nome))
             .FirstOrDefaultAsync();
         if (final is not null)
             return final;

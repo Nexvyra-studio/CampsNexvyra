@@ -106,7 +106,7 @@ public class ClassificacaoService
 
         var duplas = await db.Duplas.AsNoTracking()
             .Where(d => d.CampeonatoCodigo == campeonatoCodigo && d.ChaveCodigo != null)
-            .Select(d => new { d.Codigo, d.ChaveCodigo, Nome = d.Jogador1.Nome + " / " + d.Jogador2.Nome })
+            .Select(d => new { d.Codigo, d.ChaveCodigo, Nome = NomeCurto.Dupla(d.Jogador1.Nome, d.Jogador2.Nome) })
             .ToListAsync();
 
         var partidas = await db.Partidas.AsNoTracking()
