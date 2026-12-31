@@ -13,13 +13,11 @@
                 <img src="favicon.svg" alt="" width="28" height="28" />
                 <span>Campeonatos</span>
             </a>
+            @* Foto da pessoa: abre o Perfil (lá ficam inscrições, organizo, arena, administração e sair) *@
             <AuthorizeView>
-                <form action="sair" method="post" class="ms-auto">
-                    <AntiforgeryToken />
-                    <button type="submit" class="botao-sair" aria-label="Sair da conta">
-                        <i class="bi bi-box-arrow-right"></i> Sair
-                    </button>
-                </form>
+                <a class="botao-perfil ms-auto" href="perfil" aria-label="Meu perfil" title="Meu perfil">
+                    <FotoDaConta Classe="avatar-topo" />
+                </a>
             </AuthorizeView>
         </header>
 

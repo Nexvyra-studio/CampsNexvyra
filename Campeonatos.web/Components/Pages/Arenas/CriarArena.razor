@@ -1,0 +1,61 @@
+@page "/arenas/criar"
+@layout LayoutArena
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject ArenaService Arenas
+@inject NavigationManager Navegacao
+
+<PageTitle>Criar arena</PageTitle>
+
+<CabecalhoPagina Titulo="Criar arena" VoltarLink="arenas" VoltarTexto="Arenas" />
+
+@if (!carregado)
+{
+    <div class="carregando-centro"><span class="spinner-border text-primary"></span></div>
+}
+else if (minhas.Count >= ArenaService.MaximoArenasPorConta)
+{
+    <EstadoVazio Icone="bi-shop" Titulo="@($"Limite de {ArenaService.MaximoArenasPorConta} arenas por conta")">
+        <a class="btn btn-primary" href="arena/@minhas[0].Slug">Ver minha arena</a>
+    </EstadoVazio>
+}
+else
+{
+    <FormularioArena Formulario="formulario" TextoBotao="Criar arena" CancelarLink="arenas" Salvando="salvando" Erro="@erro" OnSalvar="Salvar" />
+}
+
+@code {
+    private ArenaFormulario formulario = new();
+    private List<ArenaMini> minhas = new();
+    private bool carregado;
+    private bool salvando;
+    private string? erro;
+
+    protected override async Task OnInitializedAsync()
+    {
+        minhas = await Arenas.MinhasArenasAsync();
+        formulario.WhatsApp = await Arenas.TelefoneDaContaAsync() ?? string.Empty;
+        carregado = true;
+    }
+
+    private async Task Salvar()
+    {
+        if (salvando) return;
+        salvando = true;
+        erro = null;
+        try
+        {
+            var r = await Arenas.CriarAsync(formulario);
+            if (r.Ok)
+            {
+                Navegacao.NavigateTo($"arena/{r.Slug}");
+                return;
+            }
+            erro = r.Erro;
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+}

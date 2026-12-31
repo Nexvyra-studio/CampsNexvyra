@@ -1,0 +1,59 @@
+@inject ArenaService Arenas
+
+@* Em qual arena o campeonato acontece (opcional). Mostra as arenas da cidade escolhida.
+   Uso: <EscolherArena Uf="x.Uf" Cidade="x.Cidade" @bind-ArenaCodigo="x.ArenaCodigo" /> *@
+@if (!string.IsNullOrEmpty(Cidade) && arenas is not null)
+{
+    <div class="escolher-arena">
+        <label class="form-label"><i class="bi bi-shop"></i> Arena <span class="text-muted">(opcional)</span></label>
+        @if (arenas.Count == 0)
+        {
+            <div class="escolher-arena-vazio">
+                <span><i class="bi bi-shop"></i> Nenhuma arena em @Cidade</span>
+                <a href="arenas/criar" target="_blank" rel="noopener"><i class="bi bi-plus-lg"></i> Criar</a>
+            </div>
+        }
+        else
+        {
+            <div class="chips-escolha">
+                <button type="button" class="@(ArenaCodigo is null ? "on" : "")" @onclick="() => Escolher(null)">Nenhuma</button>
+                @foreach (var a in arenas)
+                {
+                    <button type="button" class="com-logo @(ArenaCodigo == a.Codigo ? "on" : "")" @onclick="() => Escolher(a.Codigo)">
+                        <LogoArena Nome="@a.Nome" Foto="@a.Foto" Tamanho="pp" /> @a.Nome
+                        @if (a.Verificada) {<i class="bi bi-patch-check-fill selo-verificado"></i>}
+                    </button>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string? Uf { get; set; }
+    [Parameter] public string? Cidade { get; set; }
+    [Parameter] public int? ArenaCodigo { get; set; }
+    [Parameter] public EventCallback<int?> ArenaCodigoChanged { get; set; }
+
+    private List<ArenaMini>? arenas;
+    private string? cidadeCarregada;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var chave = $"{Uf}|{Cidade}";
+        if (chave == cidadeCarregada) return;
+        cidadeCarregada = chave;
+
+        arenas = await Arenas.DaCidadeAsync(Uf, Cidade);
+
+        // Trocou de cidade: a arena escolhida antes não vale mais
+        if (ArenaCodigo is not null && arenas.All(a => a.Codigo != ArenaCodigo))
+            await ArenaCodigoChanged.InvokeAsync(null);
+    }
+
+    private async Task Escolher(int? codigo)
+    {
+        ArenaCodigo = codigo;
+        await ArenaCodigoChanged.InvokeAsync(codigo);
+    }
+}

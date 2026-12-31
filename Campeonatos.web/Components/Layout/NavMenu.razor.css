@@ -89,6 +89,20 @@
     min-width: 0;
 }
 
+.link-foto {
+    display: inline-flex;
+    border-radius: 50%;
+}
+
+a.nome {
+    display: block;
+    text-decoration: none;
+}
+
+a.nome:hover {
+    color: var(--amarelo);
+}
+
 .nome {
     color: #fff;
     font-weight: 600;

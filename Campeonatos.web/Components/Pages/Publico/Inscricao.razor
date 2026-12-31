@@ -1,8 +1,9 @@
 @page "/campeonato/{Slug}/inscricao"
-@layout LayoutConta
+@layout LayoutCartao
 @inject IDbContextFactory<CampeonatoContext> DbFactory
 @inject InscricaoService Inscricoes
 @inject UsuarioAtual UsuarioAtual
+@inject ArenaService Arenas
 
 @* Página pública, estática (leve para sinal fraco de celular).
    Qualquer pessoa vê o campeonato; para se inscrever precisa entrar na conta.
@@ -25,6 +26,17 @@ else
             <span> · @campeonato.DataCampeonato.Value.ToString("dd/MM/yyyy")</span>
         }
     </p>
+    @if (arena is not null)
+    {
+        <div class="text-center mb-2">
+            <a class="chip-arena" href="arena/@arena.Slug">
+                <LogoArena Nome="@arena.Nome" Foto="@arena.Foto" Tamanho="pp" />
+                <span>@arena.Nome</span>
+                @if (arena.Verificada) {<i class="bi bi-patch-check-fill selo-verificado"></i>}
+                <i class="bi bi-chevron-right"></i>
+            </a>
+        </div>
+    }
     @if (!string.IsNullOrEmpty(campeonato.Cidade))
     {
         <p class="text-center text-muted mb-4">
@@ -112,6 +124,7 @@ else
     [Parameter] public string Slug { get; set; } = string.Empty;
 
     private Campeonato? campeonato;
+    private ArenaMini? arena;
     private Usuario? atleta;
     private bool inscrito;
     private string organizadorNome = string.Empty;
@@ -134,6 +147,8 @@ else
             return;
 
         campeonato = dados.Campeonato;
+        if (campeonato.ArenaCodigo is int arenaCodigo)
+            arena = await Arenas.MiniAsync(arenaCodigo);
         organizadorNome = dados.Nome;
         organizadorTelefone = dados.Telefone;
 

@@ -10,7 +10,9 @@
 
 @* Área do juiz: precisa estar logado e ter aceitado o convite (ou ser o organizador).
    Estática (cada toque é um envio rápido, sem conexão permanente).
-   O juiz escolhe uma quadra; o celular "lembra" a escolha por um cookie assinado, válido por 18 horas. *@
+   O juiz escolhe uma quadra; o celular "lembra" a escolha por um cookie assinado, válido por 18 horas.
+   Saque, desfazer, tempos e cronômetro ficam só no celular do juiz (campo "juiz"), sem mudar o banco.
+   O ponto aparece na hora do toque e o cronômetro/tempo andam sozinhos: js/juiz-paisagem.js *@
 
 <PageTitle>Área do juiz</PageTitle>
 
@@ -34,6 +36,7 @@ else
         <AntiforgeryToken />
         <input type="hidden" name="estado" value="@Estado" />
         <input type="hidden" name="lados" value="@Lados" />
+        <input type="hidden" name="juiz" value="@EstadoJuiz" />
 
         @if (perguntaQuadras is not null)
         {
@@ -99,53 +102,233 @@ else
                 </div>
             }
         }
+        else if (jogo is { Comecou: true, SetAtual: { } set } && fimDoJogo is null)
+        {
+            @* ---------- Placar: sempre deitado (no celular em pé, a tela já aparece girada) ---------- *@
+            var invertido = Invertido;
+            var esquerda = invertido ? 'B' : 'A';
+            var direita = invertido ? 'A' : 'B';
+            var saque = Saque;
+            <div class="juiz-paisagem">
+                <div class="juiz-topo">
+                    <button type="submit" name="comando" value="sair" class="juiz-icone" title="Trocar de quadra" aria-label="Trocar de quadra"><i class="bi bi-arrow-left"></i></button>
+                    <div class="juiz-info">
+                        <strong>@quadra.Nome</strong>
+                        <span class="juiz-chip">Set @set.Numero · até @jogo.PontosDoSet</span>
+                        @if (jogo.Fase.MelhorDe > 1)
+                        {
+                            <span class="juiz-chip">Sets @Sets(esquerda) x @Sets(direita)</span>
+                        }
+                        @foreach (var s in jogo.Sets.Where(s => s.Numero < set.Numero))
+                        {
+                            <span class="juiz-chip juiz-chip-claro">@($"S{s.Numero} {Pontos(s, esquerda)}-{Pontos(s, direita)}")</span>
+                        }
+                        @if (SegundosDeJogo is long decorrido)
+                        {
+                            <span class="juiz-chip juiz-relogio" data-decorrido="@decorrido"><i class="bi bi-stopwatch"></i> <span class="juiz-relogio-texto">@Relogio(decorrido)</span></span>
+                        }
+                    </div>
+                    <button type="submit" name="comando" value="lados" class="juiz-trocar @(HoraDeTrocar ? "agora" : "")">
+                        <i class="bi bi-arrow-left-right"></i> <span>@(HoraDeTrocar ? "Trocar de lado!" : "Trocar lados")</span>
+                    </button>
+                </div>
+
+                @if (erro is not null)
+                {
+                    <div class="juiz-erro"><i class="bi bi-exclamation-triangle"></i> @erro</div>
+                }
+
+                <div class="juiz-lados">
+                    @foreach (var time in new[] { esquerda, direita })
+                    {
+                        @if (time == direita)
+                        {
+                            <div class="juiz-x" aria-hidden="true">×</div>
+                        }
+                        <div class="juiz-lado @(time == 'A' ? "time-a" : "time-b")" data-lado="@time">
+                            @if (AlertaPonto(time) is { } alerta)
+                            {
+                                <span class="juiz-alerta-ponto @(alerta == "MATCH POINT" ? "match" : "")">@alerta</span>
+                            }
+                            <div class="juiz-nome">
+                                @if (saque == time)
+                                {
+                                    <span class="juiz-saque" title="Saca" aria-label="Saca">🏐</span>
+                                }
+                                <span>@(time == 'A' ? jogo.NomeA : jogo.NomeB)</span>
+                            </div>
+                            <div class="juiz-pontos">@Pontos(set, time)</div>
+                            <button type="submit" name="comando" value="@($"{time}+")" class="juiz-mais">+1</button>
+                            <div class="juiz-rodape-lado">
+                                <button type="submit" name="comando" value="@($"tempo:{time}")" class="juiz-tempo" disabled="@TempoUsado(time)">
+                                    <i class="bi bi-pause-circle"></i> @(TempoUsado(time) ? "Tempo usado" : "Tempo")
+                                </button>
+                                @if (pontosSeq is null && Pontos(set, time) > 0)
+                                {
+                                    <button type="submit" name="comando" value="@($"{time}-")" class="juiz-menos">− tirar 1</button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="juiz-base">
+                    @if (TotalDoSet == 0 && primeiroSaque != '-' && jogo.VencedorSetAtual is null)
+                    {
+                        @* Tocou errado em quem saca: antes do 1º ponto dá para perguntar de novo *@
+                        <button type="submit" name="comando" value="saque:-" class="juiz-desfazer">
+                            🏐 @(primeiroSaque == 'X' ? "Escolher quem saca" : "Corrigir quem saca")
+                        </button>
+                    }
+                    else if (UltimoPonto is char ultimo && jogo.VencedorSetAtual is null)
+                    {
+                        <button type="submit" name="comando" value="desfazer" class="juiz-desfazer" data-desfaz="@ultimo">
+                            <i class="bi bi-arrow-counterclockwise"></i> Desfazer último ponto (@PrimeirosNomes(ultimo))
+                        </button>
+                    }
+                </div>
+
+                @if (jogo.VencedorSetAtual is { } vencedor)
+                {
+                    @* ---------- Fim do set ---------- *@
+                    var perdedor = vencedor == 'A' ? 'B' : 'A';
+                    <div class="juiz-camada">
+                        <div class="juiz-cartao">
+                            <div class="small text-muted">Fim do set @set.Numero</div>
+                            <h2>🏐 Set para @PrimeirosNomes(vencedor)</h2>
+                            <div class="placar-final">
+                                <div class="lado vence"><div class="num">@Pontos(set, vencedor)</div><div class="nome">@(vencedor == 'A' ? jogo.NomeA : jogo.NomeB)</div></div>
+                                <div class="text-muted fs-4">×</div>
+                                <div class="lado"><div class="num">@Pontos(set, perdedor)</div><div class="nome">@(perdedor == 'A' ? jogo.NomeA : jogo.NomeB)</div></div>
+                            </div>
+                            <div class="botoes">
+                                @if (UltimoPonto is not null)
+                                {
+                                    <button type="submit" name="comando" value="desfazer" class="btn btn-outline-secondary"><i class="bi bi-arrow-counterclockwise"></i> Desfazer ponto</button>
+                                }
+                                else
+                                {
+                                    <button type="submit" name="comando" value="@($"{vencedor}-")" class="btn btn-outline-secondary"><i class="bi bi-arrow-counterclockwise"></i> Tirar 1 ponto</button>
+                                }
+                                <button type="submit" name="comando" value="encerrarset" class="btn btn-warning fw-bold px-4">Encerrar set <i class="bi bi-arrow-right"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                }
+                else if (PerguntarSaque && tempoPedido is null)
+                {
+                    @* ---------- Começo do set: quem saca primeiro? ---------- *@
+                    <div class="juiz-camada">
+                        <div class="juiz-cartao">
+                            <div class="small text-muted">Set @set.Numero</div>
+                            <h2>🏐 Quem começa sacando?</h2>
+                            <div class="saque-opcoes">
+                                @foreach (var quem in new[] { esquerda, direita })
+                                {
+                                    <button type="submit" name="comando" value="@($"saque:{quem}")" class="saque-opcao @(quem == 'A' ? "time-a" : "time-b")">
+                                        <span class="bola">🏐</span>
+                                        <span>@(quem == 'A' ? jogo.NomeA : jogo.NomeB)</span>
+                                    </button>
+                                }
+                            </div>
+                            <button type="submit" name="comando" value="saque:X" class="btn btn-link btn-sm text-muted mt-2">Pular</button>
+                        </div>
+                    </div>
+                }
+                else if (tempoPedido is char quemPediu)
+                {
+                    @* ---------- Pedido de tempo: 30 segundos ---------- *@
+                    <div class="juiz-camada" data-tempo="30">
+                        <div class="text-center text-white">
+                            <div class="small opacity-75 mb-1">Pedido de tempo · @(quemPediu == 'A' ? jogo.NomeA : jogo.NomeB)</div>
+                            <div class="juiz-contagem" style="--resta:100"><span class="juiz-contagem-numero">30</span></div>
+                            <button type="button" class="btn btn-light fw-bold px-4" data-fechar-tempo>Voltar ao jogo</button>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
         else
         {
-            <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="juiz-cabeca">
                 <div>
-                    <div class="fw-bold fs-5">@quadra.Nome</div>
-                    <div class="small text-muted">@campeonato.Nome</div>
+                    <div class="juiz-quadra">@(escolhendoJogo ? "Qual jogo agora?" : quadra.Nome)</div>
+                    <div class="juiz-camp">@(escolhendoJogo ? $"{quadra.Nome} · próximos da fila" : campeonato.Nome)</div>
                 </div>
-                <button type="submit" name="comando" value="sair" class="btn btn-sm btn-outline-secondary">Trocar de quadra</button>
+                @if (escolhendoJogo)
+                {
+                    <button type="submit" name="comando" value="manter" class="juiz-sair ms-auto" title="Fechar" aria-label="Fechar"><i class="bi bi-x-lg"></i></button>
+                }
+                else
+                {
+                    <button type="submit" name="comando" value="sair" class="juiz-sair ms-auto" title="Trocar de quadra" aria-label="Trocar de quadra"><i class="bi bi-arrow-left-right"></i></button>
+                }
             </div>
 
-            @if (resultadoAnterior is not null)
-            {
-                <div class="alert alert-success text-center">@resultadoAnterior</div>
-            }
             @if (erro is not null)
             {
                 <div class="alert alert-danger">@erro</div>
             }
 
-            @if (jogo is null)
+            @if (fimDoJogo is not null)
+            {
+                @* ---------- Fim do jogo ---------- *@
+                <div class="juiz-vitoria">
+                    <div class="trofeu"><i class="bi bi-trophy-fill"></i></div>
+                    <div class="small opacity-75 mt-2">Jogo encerrado · Venceu</div>
+                    <div class="quem">@fimDoJogo.Vencedor</div>
+                    <div class="sets">
+                        @foreach (var s in fimDoJogo.Sets)
+                        {
+                            <span>@s</span>
+                        }
+                    </div>
+                    <div class="small opacity-75 mt-2">@fimDoJogo.Resumo</div>
+                </div>
+
+                @if (jogo is { Comecou: false })
+                {
+                    <div class="text-center text-muted small mt-3 mb-2">Próximo jogo nesta quadra</div>
+                    <div class="juiz-opcao">
+                        <span class="chave" style="background:@CorDaChave(jogo)">@SiglaDaChave(jogo)</span>
+                        <span class="duplas"><b>@jogo.NomeA</b><span class="vs">contra</span><b>@jogo.NomeB</b></span>
+                        <i class="bi bi-chevron-right seta"></i>
+                    </div>
+                    <button type="submit" name="comando" value="atualizar" class="juiz-comecar"><i class="bi bi-arrow-right-circle-fill"></i> Ir para o próximo jogo</button>
+                }
+                else
+                {
+                    <div class="text-center text-muted small mt-3">@(jogo is null ? "Nenhum jogo nesta quadra agora" : "")</div>
+                    <button type="submit" name="comando" value="atualizar" class="juiz-comecar"><i class="bi bi-arrow-clockwise"></i> Continuar</button>
+                }
+            }
+            else if (jogo is null)
             {
                 @* ---------- Sem jogo ---------- *@
                 <div class="text-center text-muted py-4">
+                    <div class="fs-1 mb-1"><i class="bi bi-hourglass-split"></i></div>
                     <div class="fs-5 mb-1">Nenhum jogo nesta quadra agora</div>
-                    <div class="small">Aguarde: o próximo jogo aparece aqui.</div>
+                    <div class="small">O próximo jogo aparece aqui sozinho.</div>
                 </div>
                 <div class="d-grid">
-                    <button type="submit" name="comando" value="atualizar" data-auto-atualizar="5" class="btn btn-outline-primary btn-lg">Atualizar</button>
+                    <button type="submit" name="comando" value="atualizar" data-auto-atualizar="5" class="btn btn-outline-primary btn-lg"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
                 </div>
             }
             else if (!jogo.Comecou && escolhendoJogo)
             {
                 @* ---------- Escolher outro jogo (entre os próximos da fila) ---------- *@
-                <div class="text-center mb-3">
-                    <div class="fw-semibold">Qual jogo vai acontecer nesta quadra?</div>
-                    <div class="small text-muted">Só aparecem os próximos da fila e sem dupla jogando em outra quadra.</div>
-                </div>
-                <div class="d-grid gap-2">
-                    <button type="submit" name="comando" value="manter" class="btn btn-primary text-start">
-                        <span class="small d-block opacity-75">Manter o atual · @jogo.DescricaoCurta</span>
-                        @jogo.NomeA <span class="opacity-75">x</span> @jogo.NomeB
+                <div class="juiz-opcoes">
+                    <button type="submit" name="comando" value="manter" class="juiz-opcao atual">
+                        <span class="chave" style="background:@CorDaChave(jogo)">@SiglaDaChave(jogo)</span>
+                        <span class="duplas"><span class="juiz-selo">Atual</span><b>@jogo.NomeA</b><span class="vs">contra</span><b>@jogo.NomeB</b></span>
+                        <i class="bi bi-check-circle-fill seta"></i>
                     </button>
                     @foreach (var opcao in opcoesJogo)
                     {
-                        <button type="submit" name="comando" value="trocar:@opcao.Partida.Codigo" class="btn btn-outline-primary text-start">
-                            <span class="small d-block text-muted">@opcao.DescricaoCurta</span>
-                            @opcao.NomeA <span class="text-muted">x</span> @opcao.NomeB
+                        <button type="submit" name="comando" value="trocar:@opcao.Partida.Codigo" class="juiz-opcao">
+                            <span class="chave" style="background:@CorDaChave(opcao)">@SiglaDaChave(opcao)</span>
+                            <span class="duplas"><b>@opcao.NomeA</b><span class="vs">contra</span><b>@opcao.NomeB</b><span class="info">@opcao.DescricaoCurta</span></span>
+                            <i class="bi bi-chevron-right seta"></i>
                         </button>
                     }
                     @if (!opcoesJogo.Any())
@@ -156,74 +339,51 @@ else
             }
             else if (!jogo.Comecou)
             {
-                @* ---------- Próximo jogo ---------- *@
-                <div class="text-center mb-3">
-                    <div class="small text-muted">Próximo jogo · @jogo.Descricao</div>
-                    <div class="fs-5 fw-semibold mt-2">@jogo.NomeA</div>
-                    <div class="text-muted">x</div>
-                    <div class="fs-5 fw-semibold">@jogo.NomeB</div>
-                    <div class="small text-muted mt-2">@Regras</div>
-                </div>
-                <div class="d-grid gap-2">
-                    <button type="submit" name="comando" value="iniciar" class="btn btn-success btn-lg"><i class="bi bi-play-fill"></i> Começar jogo</button>
-                    <button type="submit" name="comando" value="opcoes" class="btn btn-outline-primary"><i class="bi bi-arrow-left-right"></i> Escolher outro jogo</button>
-                    <button type="submit" name="comando" value="atualizar" data-auto-atualizar="5" class="btn btn-outline-secondary">Atualizar</button>
-                </div>
-            }
-            else if (jogo.SetAtual is { } set)
-            {
-                @* ---------- Placar: sempre deitado (no celular em pé, a tela já aparece girada) ---------- *@
-                var invertido = Invertido;
-                var esquerda = invertido ? 'B' : 'A';
-                var direita = invertido ? 'A' : 'B';
-                <div class="juiz-paisagem">
-                    <div class="juiz-topo">
-                        <button type="submit" name="comando" value="sair" class="juiz-icone" title="Trocar de quadra" aria-label="Trocar de quadra"><i class="bi bi-arrow-left"></i></button>
-                        <div class="juiz-info">
-                            <strong>@quadra.Nome</strong>
-                            <span class="juiz-chip">Set @set.Numero · até @jogo.PontosDoSet</span>
-                            @if (jogo.Fase.MelhorDe > 1)
-                            {
-                                <span class="juiz-chip">Sets @Sets(esquerda) x @Sets(direita)</span>
-                            }
-                            @foreach (var s in jogo.Sets.Where(s => s.Numero < set.Numero))
-                            {
-                                <span class="juiz-chip juiz-chip-claro">@($"S{s.Numero} {Pontos(s, esquerda)}-{Pontos(s, direita)}")</span>
-                            }
-                        </div>
-                        <button type="submit" name="comando" value="lados" class="juiz-trocar @(HoraDeTrocar ? "agora" : "")">
-                            <i class="bi bi-arrow-left-right"></i> <span>@(HoraDeTrocar ? "Trocar de lado!" : "Trocar lados")</span>
-                        </button>
-                    </div>
-
-                    @if (erro is not null)
-                    {
-                        <div class="juiz-erro"><i class="bi bi-exclamation-triangle"></i> @erro</div>
-                    }
-
-                    <div class="juiz-lados">
-                        @foreach (var time in new[] { esquerda, direita })
+                @* ---------- Antes do jogo: frente a frente ---------- *@
+                <div class="juiz-confronto">
+                    <span class="juiz-etiqueta"><i class="bi bi-diagram-3"></i> @jogo.Descricao</span>
+                    <div class="juiz-vs">
+                        @foreach (var time in new[] { 'A', 'B' })
                         {
-                            @if (time == direita)
+                            @if (time == 'B')
                             {
-                                <div class="juiz-x" aria-hidden="true">×</div>
+                                <div class="x">VS</div>
                             }
-                            <div class="juiz-lado @(time == 'A' ? "time-a" : "time-b")">
-                                <div class="juiz-nome">@(time == 'A' ? jogo.NomeA : jogo.NomeB)</div>
-                                <div class="juiz-pontos">@Pontos(set, time)</div>
-                                <button type="submit" name="comando" value="@($"{time}+")" class="juiz-mais">+1</button>
-                                <button type="submit" name="comando" value="@($"{time}-")" class="juiz-menos" disabled="@(Pontos(set, time) == 0)">− tirar 1</button>
+                            <div class="juiz-time @(time == 'A' ? "a" : "b")">
+                                <div class="duo">
+                                    @foreach (var pessoa in Pessoas(time))
+                                    {
+                                        <span class="avatar">@Iniciais(pessoa)</span>
+                                    }
+                                </div>
+                                <div class="faixa"></div>
+                                <div class="nome">
+                                    @foreach (var pessoa in Pessoas(time))
+                                    {
+                                        <div>@pessoa</div>
+                                    }
+                                </div>
                             </div>
                         }
                     </div>
-
-                    @if (jogo.VencedorSetAtual is { } lado)
-                    {
-                        <div class="juiz-fim-set">
-                            <span><i class="bi bi-flag-fill"></i> Set para <strong>@(lado == 'A' ? jogo.NomeA : jogo.NomeB)</strong></span>
-                            <button type="submit" name="comando" value="encerrarset" class="btn btn-warning fw-bold">Encerrar set</button>
-                        </div>
-                    }
+                    <div class="juiz-regras">
+                        @foreach (var regra in Regras)
+                        {
+                            <span>@regra</span>
+                        }
+                    </div>
+                </div>
+                <button type="submit" name="comando" value="iniciar" class="juiz-comecar"><i class="bi bi-play-fill"></i> Começar jogo</button>
+                <div class="juiz-acoes">
+                    <button type="submit" name="comando" value="opcoes"><i class="bi bi-shuffle"></i> Outro jogo</button>
+                    <button type="submit" name="comando" value="atualizar" data-auto-atualizar="5"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
+                </div>
+            }
+            else
+            {
+                @* Jogo começado sem set aberto (não deveria acontecer): só atualiza *@
+                <div class="d-grid">
+                    <button type="submit" name="comando" value="atualizar" class="btn btn-outline-primary btn-lg">Atualizar</button>
                 </div>
             }
         }
@@ -236,6 +396,7 @@ else
     [SupplyParameterFromForm(FormName = "placar", Name = "comando")] private string? Comando { get; set; }
     [SupplyParameterFromForm(FormName = "placar", Name = "estado")] private string? EstadoEnviado { get; set; }
     [SupplyParameterFromForm(FormName = "placar", Name = "lados")] private string? LadosEnviado { get; set; }
+    [SupplyParameterFromForm(FormName = "placar", Name = "juiz")] private string? JuizEnviado { get; set; }
 
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
@@ -249,17 +410,37 @@ else
     private List<JogoAoVivo> opcoesJogo = new();
     private JogoAoVivo? jogo;
     private string? erro;
-    private string? resultadoAnterior;
+
+    private record FimDeJogo(string Vencedor, List<string> Sets, string Resumo);
+    private FimDeJogo? fimDoJogo;
 
     // Placar que o árbitro está vendo: "partida:set:pontosA:pontosB"
     private string Estado => jogo?.SetAtual is { } s
         ? $"{jogo.Partida.Codigo}:{s.Numero}:{s.PontosDuplaA}:{s.PontosDuplaB}"
         : jogo is not null ? $"{jogo.Partida.Codigo}:0:0:0" : "";
 
-    private string Regras => jogo is null ? "" :
-        $"Sets de {jogo.Fase.PontosPorSet} pontos" +
-        (jogo.Fase.MelhorDe > 1 ? $", melhor de {jogo.Fase.MelhorDe} (set decisivo até {PlacarRegras.PontosDoSet(jogo.Fase, jogo.Fase.MelhorDe)})" : ", 1 set") +
-        (jogo.Fase.DiferencaMinima ? ", vantagem de 2" : "");
+    // Regras em chips: "Set até 21", "Melhor de 3", "Decisivo até 15", "Vantagem de 2"
+    private IEnumerable<string> Regras
+    {
+        get
+        {
+            if (jogo is null) yield break;
+            yield return $"🏐 Set até {jogo.Fase.PontosPorSet}";
+            if (jogo.Fase.MelhorDe > 1)
+            {
+                yield return $"Melhor de {jogo.Fase.MelhorDe}";
+                var decisivo = PlacarRegras.PontosDoSet(jogo.Fase, jogo.Fase.MelhorDe);
+                if (decisivo != jogo.Fase.PontosPorSet)
+                    yield return $"Decisivo até {decisivo}";
+            }
+            else
+            {
+                yield return "1 set";
+            }
+            if (jogo.Fase.DiferencaMinima)
+                yield return "Vantagem de 2";
+        }
+    }
 
     // ---------- Lados do placar (só na tela do juiz; não muda nada no jogo) ----------
     // "partida:invertido:set:pontos": B na esquerda quando invertido = 1. Set e pontos de quando trocou,
@@ -303,8 +484,152 @@ else
         }
     }
 
+    // ---------- Estado do juiz (só neste celular): saque, desfazer, tempos e cronômetro ----------
+    // "partida|inicio|set|saque+pontos|tempos"
+    //   inicio: segundos (Unix) de quando tocou em "Começar jogo"; 0 = não sabe (aí não mostra o cronômetro)
+    //   saque+pontos: 1º caractere = quem sacou primeiro no set (A, B, X = juiz pulou, - = ainda não perguntou);
+    //                 depois quem fez cada ponto (A/B),
+    //                 ou "?" quando não dá para saber (ex.: outro celular marcou ponto)
+    //   tempos: pedido de tempo no set: A e B (0/1)
+    private int partidaDoEstado;
+    private long inicio;
+    private int setDoEstado;
+    private char primeiroSaque = '-';
+    private string? pontosSeq = "";
+    private char[] tempos = ['0', '0'];
+    private char? tempoPedido;
+
+    private string EstadoJuiz =>
+        $"{partidaDoEstado}|{inicio}|{setDoEstado}|{primeiroSaque}{pontosSeq ?? "?"}|{new string(tempos)}";
+
+    private void LerEstadoJuiz()
+    {
+        var p = (JuizEnviado ?? "").Split('|');
+        if (p.Length != 5 || !int.TryParse(p[0], out var partida) || !long.TryParse(p[1], out var comecou)
+            || !int.TryParse(p[2], out var numeroSet) || p[3].Length == 0 || p[4].Length != 2)
+            return;
+
+        partidaDoEstado = partida;
+        inicio = comecou;
+        setDoEstado = numeroSet;
+        primeiroSaque = p[3][0] is 'A' or 'B' or 'X' ? p[3][0] : '-';
+        var resto = p[3][1..];
+        pontosSeq = resto == "?" || resto.Any(c => c is not ('A' or 'B')) ? null : resto;
+        tempos = [p[4][0] == '1' ? '1' : '0', p[4][1] == '1' ? '1' : '0'];
+    }
+
+    // Confere o estado com o jogo de verdade: jogo novo ou set novo começam do zero; se os pontos
+    // guardados não batem com o placar (alguém marcou em outro celular), esquece a sequência.
+    private void AjustarEstadoJuiz()
+    {
+        if (jogo is null || !jogo.Comecou || jogo.SetAtual is not { } s)
+        {
+            if (jogo?.Partida.Codigo != partidaDoEstado)
+                inicio = 0;
+            partidaDoEstado = jogo?.Partida.Codigo ?? 0;
+            setDoEstado = 0;
+            primeiroSaque = '-';
+            pontosSeq = "";
+            tempos = ['0', '0'];
+            return;
+        }
+
+        if (partidaDoEstado != jogo.Partida.Codigo)
+        {
+            partidaDoEstado = jogo.Partida.Codigo;
+            inicio = 0;
+            setDoEstado = 0;
+        }
+
+        if (setDoEstado != s.Numero)
+        {
+            setDoEstado = s.Numero;
+            primeiroSaque = '-';
+            pontosSeq = "";
+            tempos = ['0', '0'];
+        }
+
+        if (pontosSeq is not null
+            && (pontosSeq.Count(c => c == 'A') != s.PontosDuplaA || pontosSeq.Count(c => c == 'B') != s.PontosDuplaB))
+            pontosSeq = null;
+
+        if (pontosSeq is null && s.PontosDuplaA + s.PontosDuplaB == 0)
+            pontosSeq = "";
+    }
+
+    // Quem saca: quem fez o último ponto; no começo do set, quem o juiz escolheu
+    private char? Saque => pontosSeq switch
+    {
+        null => null,
+        "" => primeiroSaque is 'A' or 'B' ? primeiroSaque : null,
+        _ => pontosSeq[^1]
+    };
+
+    // No 0 x 0 de cada set, pergunta quem saca (uma vez; "Pular" não pergunta de novo neste set)
+    private bool PerguntarSaque => primeiroSaque == '-' && pontosSeq == "" && TotalDoSet == 0 && jogo?.VencedorSetAtual is null;
+
+    private char? UltimoPonto => pontosSeq is { Length: > 0 } ? pontosSeq[^1] : null;
+
+    private bool TempoUsado(char lado) => tempos[lado == 'A' ? 0 : 1] == '1';
+
+    private long? SegundosDeJogo => inicio > 0 ? Math.Max(0, DateTimeOffset.UtcNow.ToUnixTimeSeconds() - inicio) : null;
+
+    private static string Relogio(long segundos) =>
+        segundos >= 3600 ? $"{segundos / 3600}:{segundos / 60 % 60:00}:{segundos % 60:00}" : $"{segundos / 60:00}:{segundos % 60:00}";
+
+    // "SET POINT" / "MATCH POINT" para quem fecha o set (ou o jogo) com mais 1 ponto
+    private string? AlertaPonto(char lado)
+    {
+        if (jogo?.SetAtual is not { } s || jogo.VencedorSetAtual is not null)
+            return null;
+        var a = s.PontosDuplaA + (lado == 'A' ? 1 : 0);
+        var b = s.PontosDuplaB + (lado == 'B' ? 1 : 0);
+        if (PlacarRegras.VencedorDoSet(a, b, jogo.PontosDoSet, jogo.Fase.DiferencaMinima) != lado)
+            return null;
+        return Sets(lado) + 1 >= PlacarRegras.SetsParaVencer(jogo.Fase.MelhorDe) ? "MATCH POINT" : "SET POINT";
+    }
+
     private int Sets(char lado) => lado == 'A' ? jogo!.SetsA : jogo!.SetsB;
     private static int Pontos(SetPartida s, char lado) => lado == 'A' ? s.PontosDuplaA : s.PontosDuplaB;
+
+    // "Gabriel Silva / Lucas Fernandes" -> ["Gabriel Silva", "Lucas Fernandes"]
+    private IEnumerable<string> Pessoas(char lado) =>
+        (lado == 'A' ? jogo!.NomeA : jogo!.NomeB).Split(" / ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    // "Gabriel / Lucas"
+    private string PrimeirosNomes(char lado) =>
+        string.Join(" / ", Pessoas(lado).Select(p => p.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? p));
+
+    private static string Iniciais(string nome)
+    {
+        var partes = nome.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (partes.Length == 0) return "?";
+        var primeira = char.ToUpperInvariant(partes[0][0]);
+        return partes.Length == 1 ? primeira.ToString() : $"{primeira}{char.ToUpperInvariant(partes[^1][0])}";
+    }
+
+    // Letra da chave ("A") ou ícone curto do mata-mata ("SF", "F"...) e uma cor por chave
+    private static readonly string[] CoresChave = { "#0B3D91", "#e5484d", "#1A9E6A", "#E0761B", "#8E44AD", "#0E8C9C", "#B8860B", "#2F7BEA" };
+
+    private static string SiglaDaChave(JogoAoVivo j)
+    {
+        if (j.NomeChave is { } chave)
+            return chave.Replace("Chave", "", StringComparison.OrdinalIgnoreCase).Trim() is { Length: > 0 and <= 2 } letra ? letra : chave[..1];
+        var nome = PremiacaoRegras.NomeBase(j.Fase.Nome).ToLowerInvariant();
+        return nome.StartsWith("final") ? "F" : nome.StartsWith("semi") ? "SF" : nome.StartsWith("quarta") ? "QF"
+             : nome.StartsWith("oitava") ? "OF" : nome.Contains("3") ? "3º" : "MM";
+    }
+
+    private static string CorDaChave(JogoAoVivo j)
+    {
+        if (j.NomeChave is null)
+            return "#B8860B";
+        var soma = j.NomeChave.Aggregate(0, (total, c) => (total * 31 + c) & 0x7fffffff);
+        var letra = SiglaDaChave(j);
+        return letra.Length == 1 && char.IsLetter(letra[0])
+            ? CoresChave[(char.ToUpperInvariant(letra[0]) - 'A') % CoresChave.Length]
+            : CoresChave[soma % CoresChave.Length];
+    }
 
     private string NomeCookie => $"arbitro-{campeonato!.Codigo}";
 
@@ -336,6 +661,9 @@ else
             jogo = await JogoServico.ObterJogoDaQuadraAsync(quadra.Codigo);
         else
             quadras = await JogoServico.ListarQuadrasAsync(campeonato.Codigo);
+
+        LerEstadoJuiz();
+        AjustarEstadoJuiz();
     }
 
     private async Task EscolherQuadraAsync(int quadraCodigo)
@@ -365,8 +693,17 @@ else
 
     private async Task ExecutarAsync()
     {
+        await ExecutarComandoAsync();
+        AjustarEstadoJuiz();
+    }
+
+    private async Task ExecutarComandoAsync()
+    {
         if (!podeApitar)
             return;
+
+        char? pontoMarcado = null;
+        char? pontoDesfeito = null;
 
         // Resposta da pergunta do mata-mata ("quadras:2" = continuar/usar 2 quadras)
         if ((Comando ?? "").StartsWith("quadras:") && int.TryParse(Comando!["quadras:".Length..], out var quantidadeQuadras)
@@ -424,6 +761,24 @@ else
             return;
         }
 
+        // Só neste celular: quem saca primeiro no set e pedido de tempo
+        if (Comando is "saque:A" or "saque:B" or "saque:X" or "saque:-")
+        {
+            if (TotalDoSet == 0)
+                primeiroSaque = Comando[^1];
+            return;
+        }
+        if (Comando is "tempo:A" or "tempo:B")
+        {
+            var lado = Comando[^1];
+            if (!TempoUsado(lado))
+            {
+                tempos[lado == 'A' ? 0 : 1] = '1';
+                tempoPedido = lado;
+            }
+            return;
+        }
+
         switch (Comando)
         {
             case "lados":
@@ -439,30 +794,63 @@ else
                 break;
             case "iniciar":
                 await JogoServico.IniciarAsync(quadra.Codigo, partidaCodigo);
+                partidaDoEstado = partidaCodigo;
+                inicio = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                setDoEstado = 0;
                 break;
             case "A+":
-            case "A-":
             case "B+":
+                await JogoServico.MarcarPontoAsync(quadra.Codigo, partidaCodigo, numeroSet, pontosA, pontosB, Comando[0], 1);
+                pontoMarcado = Comando[0];
+                break;
+            case "A-":
             case "B-":
-                await JogoServico.MarcarPontoAsync(quadra.Codigo, partidaCodigo, numeroSet, pontosA, pontosB,
-                    Comando[0], Comando[1] == '+' ? 1 : -1);
+                await JogoServico.MarcarPontoAsync(quadra.Codigo, partidaCodigo, numeroSet, pontosA, pontosB, Comando[0], -1);
+                break;
+            case "desfazer":
+                if (UltimoPonto is char ultimo)
+                {
+                    await JogoServico.MarcarPontoAsync(quadra.Codigo, partidaCodigo, numeroSet, pontosA, pontosB, ultimo, -1);
+                    pontoDesfeito = ultimo;
+                }
                 break;
             case "encerrarset":
                 var antes = jogo;
                 var resultado = await JogoServico.EncerrarSetAsync(quadra.Codigo, partidaCodigo, numeroSet, pontosA, pontosB);
-                if (resultado == "fim" && antes?.SetAtual is { } ultimo)
-                {
-                    var venceuA = ultimo.PontosDuplaA > ultimo.PontosDuplaB;
-                    resultadoAnterior = $"Jogo encerrado! Venceu {(venceuA ? antes.NomeA : antes.NomeB)}.";
-                }
+                if (resultado == "fim" && antes?.SetAtual is { } ultimoSet)
+                    fimDoJogo = MontarFimDeJogo(antes, ultimoSet);
                 else if (resultado is not null && resultado != "fim")
-                {
                     erro = resultado;
-                }
                 break;
         }
 
         jogo = await JogoServico.ObterJogoDaQuadraAsync(quadra.Codigo);
+
+        // A sequência de pontos só anda se o ponto entrou mesmo (toque repetido ou placar velho não conta)
+        if (pontosSeq is not null && jogo?.SetAtual is { } agora && agora.Numero == numeroSet)
+        {
+            if (pontoMarcado is char marcado
+                && agora.PontosDuplaA == pontosA + (marcado == 'A' ? 1 : 0) && agora.PontosDuplaB == pontosB + (marcado == 'B' ? 1 : 0))
+                pontosSeq += marcado;
+            else if (pontoDesfeito is char desfeito && pontosSeq.Length > 0
+                && agora.PontosDuplaA == pontosA - (desfeito == 'A' ? 1 : 0) && agora.PontosDuplaB == pontosB - (desfeito == 'B' ? 1 : 0))
+                pontosSeq = pontosSeq[..^1];
+        }
+    }
+
+    // Resumo do jogo que acabou: vencedor, sets do ponto de vista dele e duração
+    private FimDeJogo MontarFimDeJogo(JogoAoVivo antes, SetPartida ultimoSet)
+    {
+        var venceuA = ultimoSet.PontosDuplaA > ultimoSet.PontosDuplaB;
+        var sets = antes.Sets.Where(s => s.Numero < ultimoSet.Numero).OrderBy(s => s.Numero).Append(ultimoSet)
+            .Select(s => venceuA ? $"{s.PontosDuplaA}-{s.PontosDuplaB}" : $"{s.PontosDuplaB}-{s.PontosDuplaA}")
+            .ToList();
+        var setsVencedor = (venceuA ? antes.SetsA : antes.SetsB) + 1;
+        var setsPerdedor = venceuA ? antes.SetsB : antes.SetsA;
+        var resumo = antes.Fase.MelhorDe > 1 ? $"{setsVencedor} x {setsPerdedor} em sets" : "Set único";
+        if (SegundosDeJogo is long segundos && segundos >= 60)
+            resumo += $" · {segundos / 60} min";
+        return new FimDeJogo(venceuA ? antes.NomeA : antes.NomeB, sets, resumo);
     }
 
     private async Task<Quadra?> LerCookieAsync()

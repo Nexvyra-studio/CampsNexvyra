@@ -1,0 +1,46 @@
+@page "/arena/{Slug}/post/{Codigo:int}"
+@layout LayoutArena
+@rendermode InteractiveServer
+@inject ArenaService Arenas
+@inject NavigationManager Navegacao
+
+@* Um post com todos os comentários (link que dá para compartilhar) *@
+
+@if (post is null)
+{
+    @if (carregado)
+    {
+        <PageTitle>Post não encontrado</PageTitle>
+        <EstadoVazio Icone="bi-image" Titulo="Post não encontrado">
+            <a class="btn btn-primary" href="arena/@Slug"><i class="bi bi-arrow-left"></i> Ver a arena</a>
+        </EstadoVazio>
+    }
+    else
+    {
+        <div class="carregando-centro"><span class="spinner-border text-primary"></span></div>
+    }
+}
+else
+{
+    <PageTitle>@post.Arena.Nome</PageTitle>
+    <div class="post-pagina">
+        <a class="pagina-voltar" href="arena/@post.Arena.Slug"><i class="bi bi-arrow-left"></i> @post.Arena.Nome</a>
+        <CartaoPost Post="post" Completo="true" OnApagado="Apagado" />
+    </div>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+    [Parameter] public int Codigo { get; set; }
+
+    private PostVisto? post;
+    private bool carregado;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        post = await Arenas.PostAsync(Slug, Codigo);
+        carregado = true;
+    }
+
+    private void Apagado(int _) => Navegacao.NavigateTo($"arena/{Slug}");
+}

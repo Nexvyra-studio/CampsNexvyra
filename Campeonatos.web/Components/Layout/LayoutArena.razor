@@ -1,0 +1,11 @@
+@inherits LayoutComponentBase
+
+@* Páginas públicas (arenas, por perto, perfis): quem está logado vê o menu de sempre; quem não está, a barra pública *@
+<AuthorizeView>
+    <Authorized>
+        <LayoutView Layout="typeof(MainLayout)">@Body</LayoutView>
+    </Authorized>
+    <NotAuthorized>
+        <LayoutView Layout="typeof(LayoutPublico)">@Body</LayoutView>
+    </NotAuthorized>
+</AuthorizeView>

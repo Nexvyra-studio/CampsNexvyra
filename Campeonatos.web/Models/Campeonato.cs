@@ -50,6 +50,13 @@ public class Campeonato
     // Com mais de uma, todo pódio tem 1º, 2º e 3º.
     public int Divisoes { get; set; } = 1;
 
+    // Desempate da classificação dos grupos (campeonato novo já nasce com a regra nova)
+    public CriterioDesempate CriterioDesempate { get; set; } = CriterioDesempate.SaldoEntreEmpatadas;
+
+    // Arena onde o campeonato acontece (opcional). Aparece no perfil da arena.
+    public int? ArenaCodigo { get; set; }
+    public Arena? Arena { get; set; }
+
     // Usuário dono do campeonato (quem organiza)
     public Usuario Organizador { get; set; } = null!;
     public ICollection<Fase> Fases { get; set; } = new List<Fase>();

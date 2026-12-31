@@ -1,0 +1,151 @@
+@page "/perfil/editar"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject PerfilService Perfis
+@inject NavigationManager Navegacao
+
+@* Editar o próprio perfil: foto (câmera ou galeria, com ajuste), nome, telefone, cidade, frase e Instagram.
+   E-mail, CPF e nascimento não mudam aqui. *@
+
+<PageTitle>Editar perfil</PageTitle>
+
+<CabecalhoPagina Titulo="Editar perfil" VoltarLink="perfil" VoltarTexto="Perfil" />
+
+@if (formulario is null)
+{
+    <div class="carregando-centro"><span class="spinner-border text-primary"></span></div>
+}
+else
+{
+    <div class="perfil-u">
+        <SeletorFotos @ref="seletor" Tipo="TipoFoto.Perfil" Maximo="1" ComCamera="true" Recorte="circulo" OnMudou="FotoMudou" Context="foto">
+            <div class="perfil-editar-foto">
+                <label for="@foto.IdEntrada" class="pu-foto" aria-label="Escolher foto">
+                    @if (foto.Itens.FirstOrDefault(i => !i.Falhou) is { } escolhida)
+                    {
+                        <img class="avatar com-foto" src="@escolhida.Previa" alt="" />
+                    }
+                    else
+                    {
+                        <Avatar Nome="@formulario.Nome" Foto="@(formulario.RemoverFoto ? null : formulario.FotoAtual)" />
+                    }
+                    @if (foto.Ocupado)
+                    {
+                        <span class="foto-carregando" style="border-radius:50%"><span class="spinner-border spinner-border-sm"></span></span>
+                    }
+                </label>
+                @if (foto.Itens.Any(i => i.Falhou))
+                {
+                    <div class="text-danger small"><i class="bi bi-exclamation-triangle"></i> Foto inválida</div>
+                }
+                <div class="opcoes-foto">
+                    <label for="@foto.IdCamera" class="camera" role="button"><i class="bi bi-camera-fill"></i> Câmera</label>
+                    <label for="@foto.IdEntrada" role="button"><i class="bi bi-images"></i> Galeria</label>
+                    @if (TemFoto(foto))
+                    {
+                        <button type="button" @onclick="() => TirarFoto(foto)" aria-label="Tirar foto"><i class="bi bi-trash3"></i></button>
+                    }
+                </div>
+            </div>
+        </SeletorFotos>
+
+        <EditForm Model="formulario" OnValidSubmit="Salvar">
+            <DataAnnotationsValidator />
+
+            <section class="card mb-3">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="perfil-nome">Nome completo</label>
+                        <InputText id="perfil-nome" class="form-control form-control-lg" autocomplete="name" maxlength="150" @bind-Value="formulario.Nome" />
+                        <ValidationMessage For="() => formulario.Nome" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="perfil-tel"><i class="bi bi-telephone"></i> Telefone</label>
+                        <InputText id="perfil-tel" class="form-control" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" @bind-Value="formulario.Telefone" />
+                        <ValidationMessage For="() => formulario.Telefone" />
+                    </div>
+                    <div>
+                        <label class="form-label" for="perfil-bio">Sobre você <span class="text-muted">(opcional)</span></label>
+                        <textarea id="perfil-bio" class="form-control" rows="2" maxlength="150" placeholder="🏐 Vôlei de areia · dupla com..."
+                                  @bind="formulario.Bio" @bind:event="oninput"></textarea>
+                        <div class="form-text text-end">@(formulario.Bio?.Length ?? 0)/150</div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card mb-3">
+                <div class="card-body">
+                    <SeletorCidade Id="perfil" @bind-Uf="formulario.Uf" @bind-Cidade="formulario.Cidade" />
+                    <label class="form-label" for="perfil-insta"><i class="bi bi-instagram" style="color:#E1306C"></i> Instagram <span class="text-muted">(opcional)</span></label>
+                    <div class="input-group">
+                        <span class="input-group-text">@@</span>
+                        <InputText id="perfil-insta" class="form-control" maxlength="60" autocapitalize="none" spellcheck="false" @bind-Value="formulario.Instagram" />
+                    </div>
+                </div>
+            </section>
+
+            <div class="dica mb-3"><i class="bi bi-eye"></i> Outros veem: foto, nome, cidade, frase e Instagram</div>
+
+            @if (erro is not null)
+            {
+                <div class="alert alert-danger aviso-acao"><i class="bi bi-exclamation-triangle"></i> @erro</div>
+            }
+
+            <div class="d-grid">
+                <button type="submit" class="btn btn-primary btn-lg" disabled="@(salvando || (seletor?.Ocupado ?? false))">
+                    @if (salvando) { <span class="spinner-border spinner-border-sm"></span> <span>Salvando...</span> }
+                    else { <i class="bi bi-check2-circle"></i> <span>Salvar</span> }
+                </button>
+            </div>
+        </EditForm>
+    </div>
+}
+
+@code {
+    private PerfilFormulario? formulario;
+    private SeletorFotos? seletor;
+    private bool salvando;
+    private string? erro;
+
+    protected override async Task OnInitializedAsync() => formulario = await Perfis.FormularioAsync();
+
+    private bool TemFoto(SeletorFotos foto) =>
+        foto.Itens.Any(i => !i.Falhou) || (!formulario!.RemoverFoto && formulario.FotoAtual is not null);
+
+    private void FotoMudou()
+    {
+        if (formulario is null) return;
+        formulario.FotoNova = seletor?.Prontas.FirstOrDefault()?.Temporario;
+        if (formulario.FotoNova is not null) formulario.RemoverFoto = false;
+    }
+
+    private async Task TirarFoto(SeletorFotos foto)
+    {
+        foreach (var item in foto.Itens.ToList())
+            await foto.Remover(item);
+        formulario!.FotoNova = null;
+        formulario.RemoverFoto = true;
+    }
+
+    private async Task Salvar()
+    {
+        if (formulario is null || salvando) return;
+        salvando = true;
+        erro = null;
+        try
+        {
+            var (falha, nomeMudou) = await Perfis.SalvarAsync(formulario);
+            if (falha is not null)
+            {
+                erro = falha;
+                return;
+            }
+            // Nome novo: renova o login (o nome fica no cookie). Recarrega para a foto aparecer no topo e nos menus.
+            Navegacao.NavigateTo(nomeMudou ? "conta/renovar" : "perfil", forceLoad: true);
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+}

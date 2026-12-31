@@ -12,27 +12,22 @@
         <NavLink class="item" href="perto" Match="NavLinkMatch.All">
             <i class="bi bi-geo-alt"></i> <span>Campeonatos por perto</span>
         </NavLink>
-        <NavLink class="item" href="inscricoes" Match="NavLinkMatch.All">
-            <i class="bi bi-ticket-perforated"></i> <span>Minhas inscrições</span>
+        <NavLink class="item" href="arenas">
+            <i class="bi bi-shop"></i> <span>Arenas</span>
         </NavLink>
-        <NavLink class="item" href="campeonatos" Match="NavLinkMatch.All">
-            <i class="bi bi-trophy"></i> <span>Que organizo</span>
+        <NavLink class="item" href="perfil">
+            <i class="bi bi-person"></i> <span>Perfil</span>
         </NavLink>
         <NavLink class="item item-destaque" href="campeonatos/novo">
             <i class="bi bi-plus-lg"></i> <span>Novo campeonato</span>
         </NavLink>
-        <AuthorizeView Policy="@AdministracaoService.Politica">
-            <NavLink class="item" href="admin" Match="NavLinkMatch.All">
-                <i class="bi bi-shield-lock"></i> <span>Administração</span>
-            </NavLink>
-        </AuthorizeView>
     </nav>
 
     <AuthorizeView>
         <div class="sidebar-usuario">
-            <div class="avatar" aria-hidden="true">@Inicial(context.User.Identity?.Name)</div>
+            <a href="perfil" class="link-foto" aria-label="Meu perfil"><FotoDaConta Classe="avatar-lateral" /></a>
             <div class="usuario-info">
-                <div class="nome">@context.User.Identity?.Name</div>
+                <a href="perfil" class="nome">@context.User.Identity?.Name</a>
                 <form action="sair" method="post">
                     <AntiforgeryToken />
                     <button type="submit" class="botao-sair"><i class="bi bi-box-arrow-right"></i> Sair</button>

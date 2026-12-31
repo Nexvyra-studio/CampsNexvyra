@@ -1,0 +1,219 @@
+@page "/arena/{Slug}/novo-post"
+@layout LayoutArena
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject ArenaService Arenas
+@inject NavigationManager Navegacao
+@inject IJSRuntime JS
+
+@* Novo post da arena: fotos (quantas quiser, até 30 por post), texto, campeonato e quem comenta *@
+
+@if (perfil is null)
+{
+    @if (carregado)
+    {
+        <PageTitle>Página não encontrada</PageTitle>
+        <EstadoVazio Icone="bi-signpost-split" Titulo="Página não encontrada">
+            <a class="btn btn-primary" href="arenas">Ver arenas</a>
+        </EstadoVazio>
+    }
+    else
+    {
+        <div class="carregando-centro"><span class="spinner-border text-primary"></span></div>
+    }
+}
+else
+{
+    <PageTitle>Novo post</PageTitle>
+
+    <div class="novo-post">
+        <header class="novo-post-topo">
+            <a href="arena/@Slug" class="botao-circulo" aria-label="Cancelar"><i class="bi bi-x-lg"></i></a>
+            <h1>Novo post</h1>
+            <button type="button" class="botao-publicar" disabled="@(!PodePublicar)" @onclick="Publicar">
+                @if (publicando) { <span class="spinner-border spinner-border-sm"></span> } else { <span>Publicar</span> }
+            </button>
+        </header>
+
+        <SeletorFotos @ref="seletor" Tipo="TipoFoto.Post" Maximo="ArenaService.MaximoFotosPorPost" ComCamera="true" OnMudou="StateHasChanged" Context="fotos">
+            <div class="fotos-escolhidas @(fotos.Itens.Count == 0 ? "vazio" : "")">
+                @foreach (var item in fotos.Itens)
+                {
+                    <div class="foto-escolhida @(item.Falhou ? "falhou" : "")" @key="item.Id">
+                        <img src="@item.Previa" alt="" />
+                        @if (item.Processando)
+                        {
+                            <span class="foto-carregando"><span class="spinner-border spinner-border-sm"></span></span>
+                        }
+                        @if (item.Falhou)
+                        {
+                            <span class="foto-erro"><i class="bi bi-exclamation-triangle"></i></span>
+                        }
+                        <button type="button" class="foto-x" aria-label="Tirar foto" @onclick="() => fotos.Remover(item)"><i class="bi bi-x-lg"></i></button>
+                    </div>
+                }
+                @if (!fotos.Cheio)
+                {
+                    <label for="@fotos.IdCamera" class="foto-adicionar camera" role="button" aria-label="Tirar foto agora">
+                        <i class="bi bi-camera-fill"></i>
+                        @if (fotos.Itens.Count == 0) { <span>Câmera</span> }
+                    </label>
+                    <label for="@fotos.IdEntrada" class="foto-adicionar" role="button" aria-label="Escolher da galeria">
+                        <i class="bi bi-images"></i>
+                        @if (fotos.Itens.Count == 0) { <span>Galeria</span> }
+                    </label>
+                }
+            </div>
+            @if (fotos.Itens.Count > 0)
+            {
+                <div class="fotos-contagem"><i class="bi bi-images"></i> @(fotos.Itens.Count(i => !i.Falhou))/@(ArenaService.MaximoFotosPorPost)</div>
+            }
+        </SeletorFotos>
+
+        <div class="novo-post-campo">
+            <textarea class="form-control" rows="4" maxlength="2200" placeholder="Escreva algo... 🏐" aria-label="Texto do post"
+                      @bind="texto" @bind:event="oninput"></textarea>
+            <div class="form-text text-end">@(texto?.Length ?? 0)/2200</div>
+        </div>
+
+        @if (campeonatos.Count > 0)
+        {
+            <h2 class="novo-post-titulo"><i class="bi bi-trophy"></i> Campeonato</h2>
+            <div class="chips-escolha">
+                <button type="button" class="@(campeonato is null ? "on" : "")" @onclick="() => campeonato = null">Nenhum</button>
+                @foreach (var c in campeonatos)
+                {
+                    <button type="button" class="@(campeonato == c.Codigo ? "on" : "")" @onclick="() => campeonato = c.Codigo">
+                        <i class="bi bi-trophy-fill"></i> @c.Nome
+                    </button>
+                }
+            </div>
+        }
+
+        <h2 class="novo-post-titulo"><i class="bi bi-geo-alt"></i> Local</h2>
+        @if (local is null)
+        {
+            <button type="button" class="botao-local" @onclick="PegarLocal" disabled="@buscandoLocal">
+                @if (buscandoLocal) { <span class="spinner-border spinner-border-sm"></span> <span>Procurando...</span> }
+                else { <i class="bi bi-crosshair"></i> <span>Onde estou agora</span> }
+            </button>
+            @if (erroLocal is not null)
+            {
+                <div class="dica atencao mt-2"><i class="bi bi-geo-alt"></i> @erroLocal</div>
+            }
+        }
+        else
+        {
+            <div class="local-escolhido">
+                <i class="bi bi-geo-alt-fill"></i>
+                <input class="form-control" maxlength="80" aria-label="Nome do local" placeholder="@sugestaoLocal"
+                       @bind="nomeLocal" @bind:event="oninput" />
+                <a class="botao-circulo" href="@LinkMapaLocal" target="_blank" rel="noopener" aria-label="Ver no mapa"><i class="bi bi-map"></i></a>
+                <button type="button" class="botao-circulo" aria-label="Tirar local" @onclick="() => local = null"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="local-precisao"><i class="bi bi-bullseye"></i> ±@precisaoLocal m</div>
+        }
+
+        <h2 class="novo-post-titulo"><i class="bi bi-chat"></i> Quem comenta</h2>
+        <div class="chips-escolha">
+            <button type="button" class="@(quem == QuemComenta.Todos ? "on" : "")" @onclick="() => quem = QuemComenta.Todos"><i class="bi bi-globe2"></i> Todos</button>
+            <button type="button" class="@(quem == QuemComenta.Seguidores ? "on" : "")" @onclick="() => quem = QuemComenta.Seguidores"><i class="bi bi-people"></i> Seguidores</button>
+            <button type="button" class="@(quem == QuemComenta.Ninguem ? "on" : "")" @onclick="() => quem = QuemComenta.Ninguem"><i class="bi bi-slash-circle"></i> Ninguém</button>
+        </div>
+
+        @if (erro is not null)
+        {
+            <div class="alert alert-danger aviso-acao mt-3"><i class="bi bi-exclamation-triangle"></i> @erro</div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+
+    private DadosPerfilArena? perfil;
+    private bool carregado;
+    private List<(int Codigo, string Nome)> campeonatos = new();
+    private SeletorFotos? seletor;
+    private string? texto;
+    private int? campeonato;
+    private QuemComenta quem = QuemComenta.Todos;
+    private bool publicando;
+    private string? erro;
+
+    // Local (GPS na hora)
+    private (double Lat, double Lon)? local;
+    private string? nomeLocal;
+    private string? sugestaoLocal;
+    private int precisaoLocal;
+    private bool buscandoLocal;
+    private string? erroLocal;
+
+    private string LinkMapaLocal => local is { } l
+        ? "https://www.google.com/maps/search/?api=1&query=" + l.Lat.ToString(System.Globalization.CultureInfo.InvariantCulture)
+          + "," + l.Lon.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        : "#";
+
+    private async Task PegarLocal()
+    {
+        if (perfil is null) return;
+        buscandoLocal = true;
+        erroLocal = null;
+        try
+        {
+            var gps = await JS.InvokeAsync<PosicaoGps>("arenaApp.localizacaoExata");
+            if (!gps.Ok)
+            {
+                erroLocal = gps.MensagemErro;
+                return;
+            }
+
+            local = (gps.Latitude, gps.Longitude);
+            precisaoLocal = gps.Precisao;
+
+            // Perto da própria arena (até 500 m do ponto exato): sugere o nome da arena; senão, a cidade
+            var a = perfil.Arena;
+            var naArena = a.LocalExato && a.Latitude is decimal alat && a.Longitude is decimal alon
+                          && MunicipioService.DistanciaKm(gps.Latitude, gps.Longitude, (double)alat, (double)alon) <= 0.5;
+            sugestaoLocal = naArena ? a.Nome : Arenas.NomeDoLugar(gps.Latitude, gps.Longitude) ?? "Local";
+            nomeLocal = sugestaoLocal;
+        }
+        finally
+        {
+            buscandoLocal = false;
+        }
+    }
+
+    private bool PodePublicar => !publicando && seletor is { Ocupado: false } && seletor.Prontas.Count > 0;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var p = await Arenas.PerfilAsync(Slug);
+        perfil = p is { PodeEditar: true } && !p.Arena.Suspensa ? p : null;
+        if (perfil is not null)
+            campeonatos = await Arenas.CampeonatosParaMarcarAsync(perfil.Arena.Codigo);
+        carregado = true;
+    }
+
+    private async Task Publicar()
+    {
+        if (perfil is null || seletor is null || !PodePublicar) return;
+        publicando = true;
+        erro = null;
+        try
+        {
+            var onde = local is { } l ? new LocalPost(l.Lat, l.Lon, string.IsNullOrWhiteSpace(nomeLocal) ? sugestaoLocal : nomeLocal) : null;
+            var r = await Arenas.PublicarAsync(perfil.Arena.Codigo, texto, campeonato, quem, seletor.Prontas, onde);
+            if (r.Ok)
+            {
+                Navegacao.NavigateTo($"arena/{perfil.Arena.Slug}/post/{r.Codigo}");
+                return;
+            }
+            erro = r.Erro;
+        }
+        finally
+        {
+            publicando = false;
+        }
+    }
+}

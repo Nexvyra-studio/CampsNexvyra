@@ -1,0 +1,32 @@
+@* Foto de perfil da arena (quadradinho arredondado). Sem foto: iniciais no azul. *@
+@if (!string.IsNullOrEmpty(Foto))
+{
+    <img class="logo-arena @Tamanho" src="@FotoService.Url(Foto)" alt="" loading="lazy" />
+}
+else
+{
+    <span class="logo-arena logo-arena-vazio @Tamanho" aria-hidden="true">@Iniciais</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Nome { get; set; } = string.Empty;
+    [Parameter] public string? Foto { get; set; }
+
+    // "pp" (bolinha de comentário), "p" (listas), "m" (cartões), "g" (perfil)
+    [Parameter] public string Tamanho { get; set; } = "m";
+
+    // "Arena Praia Guaíra" -> "AP" (ignora "de", "da", "do"...)
+    private string Iniciais
+    {
+        get
+        {
+            string[] ignorar = ["da", "de", "do", "das", "dos", "e"];
+            var partes = Nome.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(p => !ignorar.Contains(p.ToLowerInvariant()))
+                .ToArray();
+            if (partes.Length == 0) return "?";
+            if (partes.Length == 1) return partes[0][..Math.Min(2, partes[0].Length)].ToUpperInvariant();
+            return $"{char.ToUpperInvariant(partes[0][0])}{char.ToUpperInvariant(partes[1][0])}";
+        }
+    }
+}

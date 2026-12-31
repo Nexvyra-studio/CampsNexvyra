@@ -20,6 +20,9 @@ public class EdicaoCampeonatoFormulario
     [StringLength(150, ErrorMessage = "O local deve ter até 150 caracteres.")]
     public string? Local { get; set; }
 
+    // Arena onde acontece (opcional; tem que ser da mesma cidade)
+    public int? ArenaCodigo { get; set; }
+
     public DateOnly? DataCampeonato { get; set; }
     public DateOnly? DataLimiteInscricao { get; set; }
 

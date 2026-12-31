@@ -126,3 +126,31 @@
     right: 0.75rem;
     top: 0.5rem;
 }
+
+/* Atalho do /admin no topo do celular (só para o administrador) */
+.botao-admin {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-right: 0.5rem;
+    border-radius: 0.6rem;
+    background: rgba(255, 200, 61, 0.18);
+    border: 1px solid rgba(255, 200, 61, 0.5);
+    color: var(--amarelo);
+    font-size: 1.05rem;
+    text-decoration: none;
+}
+
+/* Com o atalho do admin, o "Sair" fica logo ao lado dele */
+.botao-admin + form.ms-auto {
+    margin-left: 0 !important;
+}
+
+/* Foto da pessoa no topo (celular): abre o Perfil */
+.botao-perfil {
+    display: inline-flex;
+    border-radius: 50%;
+    -webkit-tap-highlight-color: transparent;
+}

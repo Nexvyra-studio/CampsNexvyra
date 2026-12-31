@@ -19,6 +19,13 @@ public class Usuario
     public string Telefone { get; set; } = string.Empty;
 
     public DateOnly DataNascimento { get; set; }
+
+    // Perfil (opcional; aparece para os outros: foto, nome, cidade, bio, Instagram)
+    public string? Foto { get; set; }
+    public string? Uf { get; set; }
+    public string? Cidade { get; set; }
+    public string? Bio { get; set; }
+    public string? Instagram { get; set; }
     public string SenhaHash { get; set; } = string.Empty;
     public DateTime DataCadastro { get; set; } = DateTime.UtcNow;
 

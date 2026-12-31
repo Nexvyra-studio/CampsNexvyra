@@ -1,0 +1,15 @@
+@inherits LayoutComponentBase
+
+@* Páginas em cartão (inscrição, duplas, convites).
+   Logado: menu de sempre (topo + menu de baixo) com o cartão no meio.
+   Sem conta: o cartão azul de antes (LayoutConta). *@
+<AuthorizeView>
+    <Authorized>
+        <LayoutView Layout="typeof(MainLayout)">
+            <div class="cartao-menu">@Body</div>
+        </LayoutView>
+    </Authorized>
+    <NotAuthorized>
+        <LayoutView Layout="typeof(LayoutConta)">@Body</LayoutView>
+    </NotAuthorized>
+</AuthorizeView>

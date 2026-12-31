@@ -5,6 +5,7 @@
 @inject NavigationManager Navegacao
 @inject TutorialService Tutorial
 @inject MunicipioService Municipios
+@inject ArenaService Arenas
 
 <PageTitle>Novo campeonato</PageTitle>
 
@@ -58,6 +59,7 @@
                 <ValidationMessage For="() => formulario.Uf" />
                 <ValidationMessage For="() => formulario.Cidade" />
             </div>
+            <EscolherArena Uf="@formulario.Uf" Cidade="@formulario.Cidade" @bind-ArenaCodigo="formulario.ArenaCodigo" />
             <div class="mb-1 mt-2">
                 <label class="form-label" for="local">Local <span class="text-muted">(opcional)</span></label>
                 <InputText id="local" class="form-control" maxlength="150" placeholder="Ex.: Arena Beira-Mar, quadras 1 e 2" @bind-Value="formulario.Local" />
@@ -204,6 +206,11 @@
             return;
         }
 
+        // Arena: só vale se existir, não estiver suspensa e for da mesma cidade
+        ArenaMini? arena = null;
+        if (formulario.ArenaCodigo is int arenaCodigo && await Arenas.ArenaValidaAsync(arenaCodigo, municipio.Uf, municipio.Nome))
+            arena = await Arenas.MiniAsync(arenaCodigo);
+
         salvando = true;
         try
         {
@@ -235,7 +242,8 @@
                 DataLimiteInscricao = formulario.DataLimiteInscricao,
                 Uf = municipio.Uf,
                 Cidade = municipio.Nome,
-                Local = TextoLocal.Limpar(formulario.Local),
+                Local = TextoLocal.Limpar(formulario.Local) ?? arena?.Nome,
+                ArenaCodigo = arena?.Codigo,
                 Latitude = (decimal)municipio.Latitude,
                 Longitude = (decimal)municipio.Longitude
             };

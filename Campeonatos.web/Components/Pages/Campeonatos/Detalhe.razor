@@ -8,6 +8,7 @@
 @inject IJSRuntime JS
 @inject MataMataService MataMataServico
 @inject OrganizacaoService Organizacao
+@inject ArenaService Arenas
 
 <PageTitle>@(campeonato?.Nome ?? "Campeonato")</PageTitle>
 
@@ -40,6 +41,10 @@ else
             @if (!string.IsNullOrEmpty(campeonato.Cidade))
             {
                 <span><i class="bi bi-geo-alt"></i> @campeonato.Cidade - @campeonato.Uf</span>
+            }
+            @if (arenaDoCampeonato is not null)
+            {
+                <a class="chip-link" href="arena/@arenaDoCampeonato.Slug"><i class="bi bi-shop"></i> @arenaDoCampeonato.Nome</a>
             }
             <span><i class="bi @(campeonato.Modalidade == Modalidade.Areia ? "bi-sun" : "bi-building")"></i> @(campeonato.Modalidade == Modalidade.Areia ? "Areia" : "Quadra")</span>
             <span><i class="bi bi-diagram-3"></i> @campeonato.DuplasPorChave por chave</span>
@@ -506,6 +511,7 @@ else
     [SupplyParameterFromQuery(Name = "salvo")] public bool Salvo { get; set; }
 
     private Campeonato? campeonato;
+    private ArenaMini? arenaDoCampeonato;
     private int? codigoCarregado;     // campeonato já carregado nesta tela
     private bool tirarSalvoDaUrl;     // o aviso "Alterações salvas" já apareceu
     private int pedidosOrganizacao;
@@ -743,6 +749,7 @@ else
 
         if (campeonato is not null)
         {
+            arenaDoCampeonato = campeonato.ArenaCodigo is int arenaCodigo ? await Arenas.MiniAsync(arenaCodigo) : null;
             novoPrazo = campeonato.DataLimiteInscricao;
             await CarregarJogadoresAsync();
 

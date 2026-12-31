@@ -1,0 +1,306 @@
+@inject IJSRuntime JS
+@inject MunicipioService Municipios
+
+@* Formulário do perfil da arena (criar e editar). Capa e foto em cima, como o perfil vai ficar. *@
+<EditForm Model="Formulario" OnValidSubmit="Enviar" class="arena-form">
+    <DataAnnotationsValidator />
+
+    @* ---------- Capa + foto ---------- *@
+    <section class="arena-form-fotos">
+        <SeletorFotos @ref="seletorCapa" Tipo="TipoFoto.Capa" Maximo="1" ComCamera="true" OnMudou="CapaMudou" Context="capa">
+            <div class="arena-form-capa @(TemCapa(capa) ? "" : "capa-vazia")" style="@EstiloCapa(capa)">
+                @if (capa.Ocupado)
+                {
+                    <span class="foto-carregando"><span class="spinner-border spinner-border-sm"></span></span>
+                }
+                <button type="button" class="foto-botao" aria-label="Trocar capa" @onclick="@(() => Alternar("capa"))"><i class="bi bi-camera"></i></button>
+                @if (TemCapa(capa))
+                {
+                    <button type="button" class="foto-tirar" @onclick="() => TirarCapa(capa)" aria-label="Tirar capa"><i class="bi bi-x-lg"></i></button>
+                }
+                @if (capa.Itens.Any(i => i.Falhou))
+                {
+                    <span class="foto-erro"><i class="bi bi-exclamation-triangle"></i> Foto inválida</span>
+                }
+            </div>
+            @* Fora da capa (a capa corta o que passa da borda) *@
+            @if (escolhendo == "capa")
+            {
+                <div class="foto-opcoes capa">
+                    <label for="@capa.IdCamera" role="button" @onclick="Fechar"><i class="bi bi-camera-fill"></i> Câmera</label>
+                    <label for="@capa.IdEntrada" role="button" @onclick="Fechar"><i class="bi bi-images"></i> Galeria</label>
+                </div>
+            }
+        </SeletorFotos>
+
+        <SeletorFotos @ref="seletorFoto" Tipo="TipoFoto.Perfil" Maximo="1" ComCamera="true" Recorte="quadrado" OnMudou="FotoMudou" Context="foto">
+            <div class="arena-form-logo">
+                @if (foto.Itens.FirstOrDefault(i => !i.Falhou) is { } escolhida)
+                {
+                    <img class="logo-arena g" src="@escolhida.Previa" alt="" />
+                }
+                else if (!Formulario.RemoverFoto && Formulario.FotoAtual is not null)
+                {
+                    <LogoArena Nome="@NomeOuPadrao" Foto="@Formulario.FotoAtual" Tamanho="g" />
+                }
+                else
+                {
+                    <LogoArena Nome="@NomeOuPadrao" Tamanho="g" />
+                }
+                @if (foto.Ocupado)
+                {
+                    <span class="foto-carregando"><span class="spinner-border spinner-border-sm"></span></span>
+                }
+                <button type="button" class="foto-botao mini" aria-label="Trocar foto" @onclick="@(() => Alternar("foto"))"><i class="bi bi-camera-fill"></i></button>
+                @if (escolhendo == "foto")
+                {
+                    <div class="foto-opcoes logo">
+                        <label for="@foto.IdCamera" role="button" @onclick="Fechar"><i class="bi bi-camera-fill"></i> Câmera</label>
+                        <label for="@foto.IdEntrada" role="button" @onclick="Fechar"><i class="bi bi-images"></i> Galeria</label>
+                    </div>
+                }
+                @if (foto.Itens.Any(i => i.Falhou))
+                {
+                    <span class="foto-erro mini"><i class="bi bi-exclamation-triangle"></i></span>
+                }
+            </div>
+        </SeletorFotos>
+    </section>
+
+    @* ---------- Nome e @ ---------- *@
+    <section class="card mb-3">
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label" for="arena-nome">Nome</label>
+                <InputText id="arena-nome" class="form-control form-control-lg" maxlength="80" placeholder="Ex.: Arena Praia Guaíra"
+                           @bind-Value="Formulario.Nome" />
+                <ValidationMessage For="() => Formulario.Nome" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="arena-arroba">@@ da arena</label>
+                <div class="input-group">
+                    <span class="input-group-text">@@</span>
+                    <InputText id="arena-arroba" class="form-control" maxlength="30" placeholder="@ArrobaSugerido"
+                               autocapitalize="none" autocomplete="off" spellcheck="false" @bind-Value="Formulario.Slug" />
+                </div>
+                <div class="form-text"><i class="bi bi-link-45deg"></i> /arena/@(string.IsNullOrWhiteSpace(Formulario.Slug) ? ArrobaSugerido : ArenaService.Arroba(Formulario.Slug))</div>
+            </div>
+            <div>
+                <label class="form-label" for="arena-bio">Sobre <span class="text-muted">(opcional)</span></label>
+                <textarea id="arena-bio" class="form-control" rows="3" maxlength="300" placeholder="🏐 Quadras de areia · aulas · eventos"
+                          @bind="Formulario.Bio" @bind:event="oninput"></textarea>
+                <div class="form-text text-end">@(Formulario.Bio?.Length ?? 0)/300</div>
+            </div>
+        </div>
+    </section>
+
+    @* ---------- Estrutura ---------- *@
+    <section class="card mb-3">
+        <div class="card-body">
+            <InputRadioGroup @bind-Value="Formulario.Tipo">
+                <div class="opcoes-modalidade tres">
+                    <label class="opcao @(Formulario.Tipo == TipoArena.Areia ? "marcada" : "")">
+                        <InputRadio Value="TipoArena.Areia" class="visually-hidden" />
+                        <i class="bi bi-sun"></i><span>Areia</span>
+                    </label>
+                    <label class="opcao @(Formulario.Tipo == TipoArena.Quadra ? "marcada" : "")">
+                        <InputRadio Value="TipoArena.Quadra" class="visually-hidden" />
+                        <i class="bi bi-building"></i><span>Quadra</span>
+                    </label>
+                    <label class="opcao @(Formulario.Tipo == TipoArena.AreiaEQuadra ? "marcada" : "")">
+                        <InputRadio Value="TipoArena.AreiaEQuadra" class="visually-hidden" />
+                        <i class="bi bi-grid-1x2"></i><span>As duas</span>
+                    </label>
+                </div>
+            </InputRadioGroup>
+            <div class="row g-2 mt-1">
+                <div class="col-5">
+                    <label class="form-label" for="arena-quadras"><i class="bi bi-grid-3x2-gap"></i> Quadras</label>
+                    <InputNumber id="arena-quadras" class="form-control" inputmode="numeric" placeholder="4" @bind-Value="Formulario.Quadras" />
+                    <ValidationMessage For="() => Formulario.Quadras" />
+                </div>
+                <div class="col-7">
+                    <label class="form-label" for="arena-horario"><i class="bi bi-clock"></i> Horário</label>
+                    <InputText id="arena-horario" class="form-control" maxlength="30" placeholder="7h–22h" @bind-Value="Formulario.Horario" />
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @* ---------- Onde ---------- *@
+    <section class="card mb-3">
+        <div class="card-body">
+            <SeletorCidade Id="arena" @bind-Uf="Formulario.Uf" @bind-Cidade="Formulario.Cidade" />
+            <ValidationMessage For="() => Formulario.Uf" />
+            <ValidationMessage For="() => Formulario.Cidade" />
+            <label class="form-label mt-1" for="arena-endereco"><i class="bi bi-geo-alt"></i> Endereço <span class="text-muted">(opcional)</span></label>
+            <InputText id="arena-endereco" class="form-control" maxlength="150" placeholder="Rua, número, bairro" @bind-Value="Formulario.Endereco" />
+
+            @* Ponto exato no mapa: o "Como chegar" e o "Perto de mim" ficam certinhos *@
+            <div class="local-exato mt-3">
+                @if (Formulario.Latitude is not null && Formulario.Longitude is not null)
+                {
+                    <span class="local-exato-ok"><i class="bi bi-pin-map-fill"></i> Localização exata</span>
+                    <a class="btn btn-sm btn-outline-primary" href="@LinkMapa" target="_blank" rel="noopener"><i class="bi bi-map"></i> Ver</a>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="TirarLocal"><i class="bi bi-x-lg"></i></button>
+                }
+                else
+                {
+                    <button type="button" class="botao-local" @onclick="UsarLocal" disabled="@buscandoLocal">
+                        @if (buscandoLocal) { <span class="spinner-border spinner-border-sm"></span> <span>Procurando...</span> }
+                        else { <i class="bi bi-crosshair"></i> <span>Estou na arena: usar localização</span> }
+                    </button>
+                }
+            </div>
+            @if (erroLocal is not null)
+            {
+                <div class="dica atencao mt-2"><i class="bi bi-geo-alt"></i> @erroLocal</div>
+            }
+        </div>
+    </section>
+
+    @* ---------- Contato ---------- *@
+    <section class="card mb-4">
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label" for="arena-whats"><i class="bi bi-whatsapp text-success"></i> WhatsApp</label>
+                <InputText id="arena-whats" class="form-control" type="tel" inputmode="tel" maxlength="20" placeholder="(17) 99999-9999" @bind-Value="Formulario.WhatsApp" />
+                <ValidationMessage For="() => Formulario.WhatsApp" />
+            </div>
+            <div>
+                <label class="form-label" for="arena-insta"><i class="bi bi-instagram" style="color:#E1306C"></i> Instagram <span class="text-muted">(opcional)</span></label>
+                <div class="input-group">
+                    <span class="input-group-text">@@</span>
+                    <InputText id="arena-insta" class="form-control" maxlength="60" placeholder="arenapraia" autocapitalize="none" spellcheck="false" @bind-Value="Formulario.Instagram" />
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @if (Erro is not null)
+    {
+        <div class="alert alert-danger aviso-acao"><i class="bi bi-exclamation-triangle"></i> @Erro</div>
+    }
+
+    <div class="d-grid gap-2 d-lg-flex">
+        <button type="submit" class="btn btn-primary btn-lg" disabled="@(Salvando || FotosOcupadas)">
+            @if (Salvando)
+            {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <span>Salvando...</span>
+            }
+            else
+            {
+                <i class="bi bi-check2-circle"></i> <span>@TextoBotao</span>
+            }
+        </button>
+        <a class="btn btn-outline-secondary btn-lg" href="@CancelarLink">Cancelar</a>
+    </div>
+</EditForm>
+
+@code {
+    [Parameter, EditorRequired] public ArenaFormulario Formulario { get; set; } = null!;
+    [Parameter] public string TextoBotao { get; set; } = "Salvar";
+    [Parameter] public string CancelarLink { get; set; } = "arenas";
+    [Parameter] public bool Salvando { get; set; }
+    [Parameter] public string? Erro { get; set; }
+    [Parameter] public EventCallback OnSalvar { get; set; }
+
+    private SeletorFotos? seletorCapa;
+    private SeletorFotos? seletorFoto;
+
+    // Qual foto está escolhendo de onde vem (câmera ou galeria): "capa", "foto" ou null
+    private string? escolhendo;
+
+    private void Alternar(string qual) => escolhendo = escolhendo == qual ? null : qual;
+
+    private void Fechar() => escolhendo = null;
+
+    private bool buscandoLocal;
+    private string? erroLocal;
+
+    private string LinkMapa => "https://www.google.com/maps/search/?api=1&query="
+        + Formulario.Latitude?.ToString(System.Globalization.CultureInfo.InvariantCulture) + ","
+        + Formulario.Longitude?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private async Task UsarLocal()
+    {
+        buscandoLocal = true;
+        erroLocal = null;
+        try
+        {
+            var gps = await JS.InvokeAsync<PosicaoGps>("arenaApp.localizacaoExata");
+            if (!gps.Ok)
+            {
+                erroLocal = gps.MensagemErro;
+                return;
+            }
+
+            Formulario.Latitude = gps.Latitude;
+            Formulario.Longitude = gps.Longitude;
+
+            // Sem cidade escolhida, ou a escolhida é longe daqui: usa a cidade mais perto do GPS
+            var escolhida = Municipios.Encontrar(Formulario.Uf, Formulario.Cidade);
+            if (escolhida is null || MunicipioService.DistanciaKm(gps.Latitude, gps.Longitude, escolhida.Latitude, escolhida.Longitude) > 60)
+            {
+                if (Municipios.MaisProxima(gps.Latitude, gps.Longitude) is { } perto)
+                {
+                    Formulario.Uf = perto.Uf;
+                    Formulario.Cidade = perto.Nome;
+                }
+            }
+        }
+        finally
+        {
+            buscandoLocal = false;
+        }
+    }
+
+    private void TirarLocal()
+    {
+        Formulario.Latitude = null;
+        Formulario.Longitude = null;
+    }
+
+    private bool FotosOcupadas => (seletorCapa?.Ocupado ?? false) || (seletorFoto?.Ocupado ?? false);
+
+    private string NomeOuPadrao => string.IsNullOrWhiteSpace(Formulario.Nome) ? "Arena" : Formulario.Nome;
+
+    private string ArrobaSugerido => ArenaService.Arroba(Formulario.Nome) is { Length: > 0 } a ? a : "arenapraia";
+
+    private bool TemCapa(SeletorFotos capa) =>
+        capa.Itens.Any(i => !i.Falhou) || (!Formulario.RemoverCapa && Formulario.CapaAtual is not null);
+
+    private string EstiloCapa(SeletorFotos capa)
+    {
+        var nova = capa.Itens.FirstOrDefault(i => !i.Falhou);
+        if (nova is not null) return $"background-image:url('{nova.Previa}')";
+        if (!Formulario.RemoverCapa && Formulario.CapaAtual is not null) return $"background-image:url('{FotoService.Url(Formulario.CapaAtual)}')";
+        return "";
+    }
+
+    private void CapaMudou()
+    {
+        Formulario.CapaNova = seletorCapa?.Prontas.FirstOrDefault()?.Temporario;
+        if (Formulario.CapaNova is not null) Formulario.RemoverCapa = false;
+    }
+
+    private void FotoMudou()
+    {
+        Formulario.FotoNova = seletorFoto?.Prontas.FirstOrDefault()?.Temporario;
+        if (Formulario.FotoNova is not null) Formulario.RemoverFoto = false;
+    }
+
+    private async Task TirarCapa(SeletorFotos capa)
+    {
+        foreach (var item in capa.Itens.ToList())
+            await capa.Remover(item);
+        Formulario.CapaNova = null;
+        Formulario.RemoverCapa = true;
+    }
+
+    private async Task Enviar()
+    {
+        if (FotosOcupadas) return;
+        await OnSalvar.InvokeAsync();
+    }
+}

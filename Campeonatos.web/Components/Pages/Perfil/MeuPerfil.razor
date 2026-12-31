@@ -1,0 +1,91 @@
+@page "/perfil"
+@attribute [Authorize]
+@inject PerfilService Perfis
+
+@* Perfil de quem está logado: foto, números e tudo da pessoa num lugar só
+   (inscrições, organizo, minha arena, arenas que sigo, administração e sair). *@
+
+<PageTitle>Meu perfil</PageTitle>
+
+@if (perfil is null)
+{
+    <EstadoVazio Icone="bi-person" Titulo="Perfil não encontrado" />
+}
+else
+{
+    <div class="perfil-u">
+        <CabecalhoPerfil Perfil="perfil" />
+
+        <div class="pu-numeros">
+            <a href="inscricoes"><b class="numero">@perfil.Inscricoes</b><span>@(perfil.Inscricoes == 1 ? "inscrição" : "inscrições")</span></a>
+            <a href="campeonatos"><b class="numero">@perfil.Organizo</b><span>organizo</span></a>
+            <a href="arenas?aba=seguindo"><b class="numero">@perfil.ArenasSeguidas</b><span>@(perfil.ArenasSeguidas == 1 ? "arena" : "arenas")</span></a>
+        </div>
+
+        <div class="pu-grade">
+            <a class="pu-item" href="inscricoes">
+                <span class="ic" style="background:var(--azul-ceu)"><i class="bi bi-ticket-perforated"></i></span>
+                <b>Inscrições</b>
+                <small>@(perfil.InscricoesAtivas > 0 ? $"{perfil.InscricoesAtivas} {(perfil.InscricoesAtivas == 1 ? "ativa" : "ativas")}" : "Nenhuma ativa")</small>
+                @if (perfil.InscricoesAtivas > 0)
+                {
+                    <span class="badge rounded-pill text-bg-danger">@perfil.InscricoesAtivas</span>
+                }
+            </a>
+            <a class="pu-item" href="campeonatos">
+                <span class="ic" style="background:var(--azul-quadra)"><i class="bi bi-trophy"></i></span>
+                <b>Organizo</b>
+                <small>@(perfil.OrganizoAoVivo > 0 ? $"{perfil.OrganizoAoVivo} ao vivo" : $"{perfil.Organizo} {(perfil.Organizo == 1 ? "campeonato" : "campeonatos")}")</small>
+                @if (perfil.OrganizoAoVivo > 0)
+                {
+                    <span class="badge rounded-pill text-bg-danger">● ao vivo</span>
+                }
+            </a>
+            @if (perfil.MinhaArena is { } arena)
+            {
+                <a class="pu-item" href="arena/@arena.Slug">
+                    <span class="ic" style="background:#E0761B"><i class="bi bi-shop"></i></span>
+                    <b>Minha arena</b>
+                    <small>@arena.Nome</small>
+                </a>
+            }
+            else
+            {
+                <a class="pu-item" href="arenas/criar">
+                    <span class="ic" style="background:#E0761B"><i class="bi bi-plus-lg"></i></span>
+                    <b>Minha arena</b>
+                    <small>Criar agora</small>
+                </a>
+            }
+            <a class="pu-item" href="arenas?aba=seguindo">
+                <span class="ic" style="background:#e5484d"><i class="bi bi-heart"></i></span>
+                <b>Arenas que sigo</b>
+                <small>@perfil.ArenasSeguidas @(perfil.ArenasSeguidas == 1 ? "arena" : "arenas")</small>
+            </a>
+            @if (perfil.EhAdmin)
+            {
+                <a class="pu-item" href="admin">
+                    <span class="ic" style="background:#7a5600"><i class="bi bi-shield-lock"></i></span>
+                    <b>Administração</b>
+                    <small>Backup e denúncias</small>
+                </a>
+            }
+            <a class="pu-item" href="como-usar">
+                <span class="ic" style="background:var(--verde)"><i class="bi bi-question-circle"></i></span>
+                <b>Como usar</b>
+                <small>Passo a passo</small>
+            </a>
+        </div>
+
+        <form action="sair" method="post">
+            <AntiforgeryToken />
+            <button type="submit" class="pu-sair"><i class="bi bi-box-arrow-right"></i> Sair da conta</button>
+        </form>
+    </div>
+}
+
+@code {
+    private ResumoPerfil? perfil;
+
+    protected override async Task OnInitializedAsync() => perfil = await Perfis.ResumoAsync();
+}

@@ -1,0 +1,369 @@
+@inject ArenaService Arenas
+@inject IJSRuntime JS
+@inject NavigationManager Navegacao
+
+@* Um post de arena: fotos (arrasta para o lado), curtir (ou dois toques na foto), comentar e compartilhar.
+   Completo = página do post (todos os comentários). No feed mostra só os 2 últimos. *@
+<article class="post-cartao">
+    <header class="post-topo">
+        <div class="post-autor">
+            <a href="arena/@Post.Arena.Slug" aria-label="@Post.Arena.Nome"><LogoArena Nome="@Post.Arena.Nome" Foto="@Post.Arena.Foto" Tamanho="p" /></a>
+            <span class="post-autor-texto">
+                <a href="arena/@Post.Arena.Slug"><b>@Post.Arena.Nome @if (Post.Arena.Verificada) {<i class="bi bi-patch-check-fill selo-verificado" title="Verificada"></i>}</b></a>
+                <small>
+                    @TempoRelativo.De(Post.Data)
+                    @if (Post.CampeonatoNome is not null)
+                    {
+                        <span class="selo-camp"><i class="bi bi-trophy-fill"></i> @Post.CampeonatoNome</span>
+                    }
+                </small>
+                @if (Post.Local is not null)
+                {
+                    <a class="post-local" href="@Post.LinkMapa" target="_blank" rel="noopener"><i class="bi bi-geo-alt-fill"></i> @Post.Local</a>
+                }
+            </span>
+        </div>
+        <button type="button" class="post-mais" aria-label="Opções" @onclick="() => menuAberto = !menuAberto"><i class="bi bi-three-dots"></i></button>
+        @if (menuAberto)
+        {
+            <div class="post-menu" @onclick:stopPropagation="true">
+                <button type="button" @onclick="Compartilhar"><i class="bi bi-share"></i> Compartilhar</button>
+                @if (Post.Logado && !Post.EhDonoDaArena)
+                {
+                    <button type="button" @onclick="() => { denunciandoPost = true; menuAberto = false; }"><i class="bi bi-flag"></i> Denunciar</button>
+                }
+                @if (Post.PodeApagar)
+                {
+                    <button type="button" class="perigo" @onclick="ApagarPost">
+                        <i class="bi bi-trash3"></i> @(confirmarApagar ? "Toque de novo para apagar" : "Apagar post")
+                    </button>
+                }
+            </div>
+        }
+    </header>
+
+    @if (denunciandoPost)
+    {
+        <div class="post-denuncia">
+            <span><i class="bi bi-flag"></i> Motivo</span>
+            @foreach (var m in Motivos)
+            {
+                <button type="button" class="chip-opcao" @onclick="() => DenunciarPost(m.Motivo)">@m.Texto</button>
+            }
+            <button type="button" class="btn-fechar-mini" aria-label="Cancelar" @onclick="() => denunciandoPost = false"><i class="bi bi-x-lg"></i></button>
+        </div>
+    }
+
+    <div class="post-midia" style="aspect-ratio: @Proporcao" data-toque-duplo>
+        <div class="post-trilho">
+            @foreach (var foto in Post.Fotos)
+            {
+                <img src="@FotoService.Url(foto.Arquivo)" alt="" loading="lazy" width="@foto.Largura" height="@foto.Altura" draggable="false" />
+            }
+        </div>
+        @if (Post.Fotos.Count > 1)
+        {
+            <span class="post-contador">1/@Post.Fotos.Count</span>
+            <button type="button" class="post-seta ant" data-carrossel="ant" aria-label="Foto anterior"><i class="bi bi-chevron-left"></i></button>
+            <button type="button" class="post-seta prox" data-carrossel="prox" aria-label="Próxima foto"><i class="bi bi-chevron-right"></i></button>
+        }
+    </div>
+    @if (Post.Fotos.Count > 1)
+    {
+        <div class="post-pontos" aria-hidden="true">
+            @for (var i = 0; i < Math.Min(Post.Fotos.Count, 12); i++)
+            {
+                <i class="@(i == 0 ? "on" : "")"></i>
+            }
+        </div>
+    }
+
+    <div class="post-acoes">
+        <button type="button" class="@(Post.Curtiu ? "curtido" : "")" data-botao-curtir aria-pressed="@(Post.Curtiu ? "true" : "false")"
+                aria-label="Curtir" @onclick="Curtir">
+            <i class="bi @(Post.Curtiu ? "bi-heart-fill" : "bi-heart")"></i>
+        </button>
+        @if (Completo)
+        {
+            <label for="coment-@Post.Codigo" class="botao-icone" aria-label="Comentar"><i class="bi bi-chat"></i></label>
+        }
+        else
+        {
+            <a href="@LinkPost" aria-label="Comentários"><i class="bi bi-chat"></i></a>
+        }
+        <button type="button" aria-label="Compartilhar" @onclick="Compartilhar"><i class="bi bi-send"></i></button>
+    </div>
+
+    <div class="post-corpo">
+        @if (Post.Curtidas > 0)
+        {
+            <div class="post-curtidas"><span class="numero">@TempoRelativo.Numero(Post.Curtidas)</span> @(Post.Curtidas == 1 ? "curtida" : "curtidas")</div>
+        }
+
+        @if (!string.IsNullOrEmpty(Post.Texto))
+        {
+            <p class="post-texto">
+                <a class="post-arroba" href="arena/@Post.Arena.Slug">@Post.Arena.Slug</a>
+                @if (Completo || textoAberto || Post.Texto.Length <= 140)
+                {
+                    @Post.Texto
+                }
+                else
+                {
+                    @(Post.Texto[..140].TrimEnd())<span>… </span><button type="button" class="link-mais" @onclick="() => textoAberto = true">mais</button>
+                }
+            </p>
+        }
+
+        @if (!Completo && Post.TotalComentarios > Post.Comentarios.Count)
+        {
+            <a class="post-ver-comentarios" href="@LinkPost">Ver os @Post.TotalComentarios comentários</a>
+        }
+
+        @if (Post.Comentarios.Count > 0)
+        {
+            <ul class="post-comentarios">
+                @foreach (var c in Post.Comentarios)
+                {
+                    <li class="coment">
+                        @if (c.EhDaArena)
+                        {
+                            <LogoArena Nome="@Post.Arena.Nome" Foto="@Post.Arena.Foto" Tamanho="pp" />
+                        }
+                        else
+                        {
+                            <a href="perfil/@c.UsuarioCodigo" aria-label="@c.Nome"><Avatar Nome="@c.Nome" Foto="@c.Foto" Pequeno="true" /></a>
+                        }
+                        <div class="coment-conteudo">
+                            <div class="coment-bolha">
+                                @if (c.EhDaArena)
+                                {
+                                    <b>@c.Nome @if (Post.Arena.Verificada) {<i class="bi bi-patch-check-fill selo-verificado"></i>}</b>
+                                }
+                                else
+                                {
+                                    <a class="coment-nome" href="perfil/@c.UsuarioCodigo"><b>@c.Nome</b></a>
+                                }
+                                <span>@c.Texto</span>
+                            </div>
+                            <div class="coment-acoes">
+                                <span>@TempoRelativo.De(c.Data)</span>
+                                @if (c.PodeApagar)
+                                {
+                                    <button type="button" @onclick="() => ApagarComentario(c)">@(confirmarComentario == c.Codigo ? "Confirmar" : "Apagar")</button>
+                                }
+                                @if (Post.Logado && !c.PodeApagar)
+                                {
+                                    <button type="button" @onclick="() => denunciandoComentario = c.Codigo">Denunciar</button>
+                                }
+                                @if (Post.EhDonoDaArena && !c.EhDaArena)
+                                {
+                                    <button type="button" @onclick="() => Bloquear(c)">@(confirmarBloqueio == c.UsuarioCodigo ? "Confirmar bloqueio" : "Bloquear")</button>
+                                }
+                            </div>
+                            @if (denunciandoComentario == c.Codigo)
+                            {
+                                <div class="post-denuncia mini">
+                                    @foreach (var m in Motivos)
+                                    {
+                                        <button type="button" class="chip-opcao" @onclick="() => DenunciarComentario(c, m.Motivo)">@m.Texto</button>
+                                    }
+                                    <button type="button" class="btn-fechar-mini" aria-label="Cancelar" @onclick="() => denunciandoComentario = null"><i class="bi bi-x-lg"></i></button>
+                                </div>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (Post.PodeComentar)
+        {
+            <form class="coment-novo" @onsubmit="Comentar">
+                <input id="coment-@Post.Codigo" @bind="novoComentario" @bind:event="oninput" maxlength="500"
+                       placeholder="Comentar..." autocomplete="off" aria-label="Escreva um comentário" />
+                <button type="submit" aria-label="Enviar" disabled="@(enviando || string.IsNullOrWhiteSpace(novoComentario))"><i class="bi bi-arrow-up"></i></button>
+            </form>
+        }
+        else if (Completo && Post.MotivoSemComentario == "entrar")
+        {
+            <a class="coment-entrar" href="@LinkEntrar"><i class="bi bi-person"></i> Entre para curtir e comentar</a>
+        }
+        else if (Completo && Post.MotivoSemComentario is { } motivo)
+        {
+            <div class="coment-fechado"><i class="bi bi-chat-square-dots"></i> @motivo</div>
+        }
+
+        @if (aviso is not null)
+        {
+            <div class="post-aviso" role="status"><i class="bi bi-check2-circle"></i> @aviso</div>
+        }
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public PostVisto Post { get; set; } = null!;
+    [Parameter] public bool Completo { get; set; }
+    [Parameter] public EventCallback<int> OnApagado { get; set; }
+
+    private static readonly (MotivoDenuncia Motivo, string Texto)[] Motivos =
+    [
+        (MotivoDenuncia.Spam, "Spam"),
+        (MotivoDenuncia.Ofensivo, "Ofensivo"),
+        (MotivoDenuncia.Falso, "Falso"),
+        (MotivoDenuncia.Outro, "Outro")
+    ];
+
+    private bool menuAberto;
+    private bool confirmarApagar;
+    private bool denunciandoPost;
+    private int? denunciandoComentario;
+    private int? confirmarComentario;
+    private int? confirmarBloqueio;
+    private bool textoAberto;
+    private bool enviando;
+    private bool curtindo;
+    private string novoComentario = string.Empty;
+    private string? aviso;
+
+    private string LinkPost => $"arena/{Post.Arena.Slug}/post/{Post.Codigo}";
+
+    private string LinkEntrar => "entrar?ReturnUrl=" + Uri.EscapeDataString("/" + Navegacao.ToBaseRelativePath(Navegacao.Uri));
+
+    // Formato da 1ª foto, entre 4:5 (em pé) e 1,91:1 (deitada), como no Instagram
+    private string Proporcao
+    {
+        get
+        {
+            var f = Post.Fotos.FirstOrDefault();
+            if (f is null || f.Altura <= 0) return "1 / 1";
+            var r = Math.Clamp((double)f.Largura / f.Altura, 0.8, 1.91);
+            return r.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+
+    private async Task Curtir()
+    {
+        if (!Post.Logado)
+        {
+            Navegacao.NavigateTo(LinkEntrar);
+            return;
+        }
+        if (curtindo) return;
+        curtindo = true;
+
+        // Muda na hora; depois confirma com o servidor
+        Post.Curtiu = !Post.Curtiu;
+        Post.Curtidas = Math.Max(0, Post.Curtidas + (Post.Curtiu ? 1 : -1));
+        try
+        {
+            if (await Arenas.AlternarCurtidaAsync(Post.Codigo) is { } r)
+            {
+                Post.Curtiu = r.Curtiu;
+                Post.Curtidas = r.Total;
+            }
+        }
+        finally
+        {
+            curtindo = false;
+        }
+    }
+
+    private async Task Comentar()
+    {
+        if (enviando || string.IsNullOrWhiteSpace(novoComentario)) return;
+        enviando = true;
+        try
+        {
+            var (comentario, erro) = await Arenas.ComentarAsync(Post.Codigo, novoComentario);
+            if (comentario is not null)
+            {
+                Post.Comentarios.Add(comentario);
+                Post.TotalComentarios++;
+                novoComentario = string.Empty;
+            }
+            else if (erro is not null)
+            {
+                await MostrarAviso(erro);
+            }
+        }
+        finally
+        {
+            enviando = false;
+        }
+    }
+
+    private async Task ApagarComentario(ComentarioVisto c)
+    {
+        if (confirmarComentario != c.Codigo)
+        {
+            confirmarComentario = c.Codigo;
+            return;
+        }
+        confirmarComentario = null;
+        if (await Arenas.ApagarComentarioAsync(c.Codigo))
+        {
+            Post.Comentarios.Remove(c);
+            Post.TotalComentarios = Math.Max(0, Post.TotalComentarios - 1);
+        }
+    }
+
+    private async Task Bloquear(ComentarioVisto c)
+    {
+        if (confirmarBloqueio != c.UsuarioCodigo)
+        {
+            confirmarBloqueio = c.UsuarioCodigo;
+            return;
+        }
+        confirmarBloqueio = null;
+        if (await Arenas.BloquearAsync(Post.Arena.Codigo, c.UsuarioCodigo))
+        {
+            var removidos = Post.Comentarios.RemoveAll(x => x.UsuarioCodigo == c.UsuarioCodigo);
+            Post.TotalComentarios = Math.Max(0, Post.TotalComentarios - removidos);
+            await MostrarAviso("Bloqueado: não comenta mais nos seus posts");
+        }
+    }
+
+    private async Task DenunciarPost(MotivoDenuncia motivo)
+    {
+        denunciandoPost = false;
+        await Arenas.DenunciarAsync(Post.Arena.Codigo, Post.Codigo, null, motivo);
+        await MostrarAviso("Denúncia enviada. Obrigado!");
+    }
+
+    private async Task DenunciarComentario(ComentarioVisto c, MotivoDenuncia motivo)
+    {
+        denunciandoComentario = null;
+        await Arenas.DenunciarAsync(Post.Arena.Codigo, null, c.Codigo, motivo);
+        await MostrarAviso("Denúncia enviada. Obrigado!");
+    }
+
+    private async Task ApagarPost()
+    {
+        if (!confirmarApagar)
+        {
+            confirmarApagar = true;
+            return;
+        }
+        menuAberto = false;
+        confirmarApagar = false;
+        if (await Arenas.ApagarPostAsync(Post.Codigo))
+            await OnApagado.InvokeAsync(Post.Codigo);
+    }
+
+    private async Task Compartilhar()
+    {
+        menuAberto = false;
+        var resultado = await JS.InvokeAsync<string>("arenaApp.compartilharLink", LinkPost, Post.Arena.Nome);
+        if (resultado == "copiado")
+            await MostrarAviso("Link copiado");
+    }
+
+    private async Task MostrarAviso(string texto)
+    {
+        aviso = texto;
+        StateHasChanged();
+        await Task.Delay(2500);
+        if (aviso == texto) aviso = null;
+    }
+}

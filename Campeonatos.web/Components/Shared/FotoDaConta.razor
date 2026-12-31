@@ -1,0 +1,19 @@
+@inject PerfilService Perfis
+
+@* Foto (ou iniciais) de quem está logado. Usada no topo, no menu de baixo e no menu lateral. *@
+@if (minha is { } m)
+{
+    <Avatar Nome="@m.Nome" Foto="@m.Foto" Classe="@Classe" />
+}
+else
+{
+    <i class="bi bi-person-circle"></i>
+}
+
+@code {
+    [Parameter] public string? Classe { get; set; }
+
+    private (string Nome, string? Foto)? minha;
+
+    protected override async Task OnInitializedAsync() => minha = await Perfis.MinhaFotoAsync();
+}

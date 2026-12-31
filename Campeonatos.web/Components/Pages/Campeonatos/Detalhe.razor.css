@@ -106,7 +106,8 @@
     margin-top: 0.8rem;
 }
 
-.camp-meta span {
+.camp-meta span,
+.camp-meta .chip-link {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
@@ -117,6 +118,16 @@
     font-size: 0.9rem;
     font-weight: 500;
 }
+
+/* Chip da arena: leva ao perfil */
+.camp-meta .chip-link {
+    color: #fff;
+    text-decoration: none;
+    background: rgba(255, 200, 61, 0.22);
+    border-color: rgba(255, 200, 61, 0.45);
+}
+
+.camp-meta .chip-link:hover { background: rgba(255, 200, 61, 0.35); color: #fff; }
 
 /* ===================== Números ===================== */
 .kpis {

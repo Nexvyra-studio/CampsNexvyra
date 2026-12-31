@@ -4,6 +4,7 @@
 @inject UsuarioAtual UsuarioAtual
 @inject NavigationManager Navegacao
 @inject MunicipioService Municipios
+@inject ArenaService Arenas
 
 <PageTitle>Editar campeonato</PageTitle>
 
@@ -63,6 +64,7 @@ else
             <div class="card-body">
                 <h2 class="secao-titulo"><span class="numero-secao">2</span> Onde vai ser</h2>
                 <SeletorCidade @bind-Uf="formulario.Uf" @bind-Cidade="formulario.Cidade" />
+                <EscolherArena Uf="@formulario.Uf" Cidade="@formulario.Cidade" @bind-ArenaCodigo="formulario.ArenaCodigo" />
                 <div class="mb-1 mt-2">
                     <label class="form-label" for="local">Local <span class="text-muted">(opcional)</span></label>
                     <InputText id="local" class="form-control" maxlength="150" placeholder="Ex.: Arena Beira-Mar, quadras 1 e 2" @bind-Value="formulario.Local" />
@@ -293,6 +295,7 @@ else
             Uf = atual.Uf,
             Cidade = atual.Cidade,
             Local = atual.Local,
+            ArenaCodigo = atual.ArenaCodigo,
             DataCampeonato = atual.DataCampeonato,
             DataLimiteInscricao = atual.DataLimiteInscricao,
             DuplasPorChave = formatoLiberado ? atual.DuplasPorChave : Math.Clamp(atual.DuplasPorChave, 3, 10),
@@ -365,6 +368,12 @@ else
             return;
         }
 
+        // Arena: só vale se existir, não estiver suspensa e for da mesma cidade
+        int? arenaEscolhida = formulario.ArenaCodigo is int arenaCodigo && municipio is not null
+                              && await Arenas.ArenaValidaAsync(arenaCodigo, municipio.Uf, municipio.Nome)
+            ? arenaCodigo
+            : null;
+
         salvando = true;
         try
         {
@@ -386,6 +395,7 @@ else
             registro.DataCampeonato = formulario.DataCampeonato;
             registro.DataLimiteInscricao = formulario.DataLimiteInscricao;
             registro.Local = TextoLocal.Limpar(formulario.Local);
+            registro.ArenaCodigo = arenaEscolhida;
             registro.Uf = municipio?.Uf;
             registro.Cidade = municipio?.Nome;
             registro.Latitude = municipio is null ? null : (decimal)municipio.Latitude;

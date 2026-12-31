@@ -1,0 +1,142 @@
+@inject ArenaService Arenas
+
+@* Parte do /admin: denúncias das arenas e selo/suspensão. A página /admin já confere o administrador;
+   o ArenaService confere de novo em cada ação. *@
+
+<section class="card mb-4">
+    <div class="card-body">
+        <h2 class="secao-titulo">
+            <i class="bi bi-flag"></i> Denúncias
+            @if (denuncias is { Count: > 0 })
+            {
+                <span class="badge rounded-pill text-bg-danger ms-1">@denuncias.Count</span>
+            }
+        </h2>
+
+        @if (denuncias is null)
+        {
+            <span class="spinner-border spinner-border-sm text-primary"></span>
+        }
+        else if (denuncias.Count == 0)
+        {
+            <div class="text-muted"><i class="bi bi-check2-circle text-success"></i> Nenhuma pendente</div>
+        }
+        else
+        {
+            <ul class="admin-denuncias">
+                @foreach (var d in denuncias)
+                {
+                    <li @key="d.Codigo">
+                        <span class="admin-den-icone"><i class="bi @(d.ComentarioCodigo is not null ? "bi-chat-left-text" : d.PostCodigo is not null ? "bi-image" : "bi-shop")"></i></span>
+                        <div class="admin-den-texto">
+                            <a href="@LinkDe(d)" target="_blank" rel="noopener"><b>@d.ArenaNome</b></a>
+                            <span class="badge text-bg-warning">@MotivoTexto(d.Motivo)</span>
+                            @if (d.Total > 1)
+                            {
+                                <span class="badge text-bg-danger">@($"×{d.Total}")</span>
+                            }
+                            @if (d.ComentarioTexto is not null)
+                            {
+                                <div class="admin-den-coment">“@d.ComentarioTexto”</div>
+                            }
+                            <small class="text-muted">@d.QuemDenunciou · @TempoRelativo.De(d.Data)</small>
+                        </div>
+                        <div class="admin-den-acoes">
+                            @if (d.PostCodigo is not null || d.ComentarioCodigo is not null)
+                            {
+                                <button type="button" class="btn btn-sm btn-danger" @onclick="() => Resolver(d, true)"><i class="bi bi-trash3"></i> Remover</button>
+                            }
+                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => Resolver(d, false)">Ignorar</button>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</section>
+
+<section class="card mb-4">
+    <div class="card-body">
+        <h2 class="secao-titulo"><i class="bi bi-shop"></i> Arenas</h2>
+        <input type="search" class="form-control mb-3" placeholder="Nome, @@, cidade ou e-mail do dono" maxlength="60"
+               @bind="busca" @bind:event="oninput" @bind:after="Buscar" />
+
+        @if (arenas is null)
+        {
+            <span class="spinner-border spinner-border-sm text-primary"></span>
+        }
+        else if (arenas.Count == 0)
+        {
+            <div class="text-muted">Nenhuma arena</div>
+        }
+        else
+        {
+            <ul class="admin-arenas">
+                @foreach (var a in arenas)
+                {
+                    <li @key="a.Codigo" class="@(a.Suspensa ? "suspensa" : "")">
+                        <div class="admin-arena-texto">
+                            <a href="arena/@a.Slug" target="_blank" rel="noopener"><b>@a.Nome</b></a>
+                            @if (a.Verificada) {<i class="bi bi-patch-check-fill selo-verificado"></i>}
+                            <small class="d-block text-muted">
+                                @@@a.Slug · @a.Cidade - @a.Uf · <i class="bi bi-people"></i> @a.Seguidores · <i class="bi bi-image"></i> @a.Posts
+                            </small>
+                            <small class="d-block text-muted"><i class="bi bi-person"></i> @a.Dono · @a.DonoEmail</small>
+                        </div>
+                        <div class="admin-den-acoes">
+                            <button type="button" class="btn btn-sm @(a.Verificada ? "btn-primary" : "btn-outline-primary")" title="Selo" @onclick="() => Selo(a)">
+                                <i class="bi bi-patch-check"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm @(a.Suspensa ? "btn-danger" : "btn-outline-danger")" @onclick="() => Suspender(a)">
+                                @(a.Suspensa ? "Suspensa" : "Suspender")
+                            </button>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</section>
+
+@code {
+    private List<DenunciaAdmin>? denuncias;
+    private List<ArenaAdmin>? arenas;
+    private string? busca;
+
+    protected override async Task OnInitializedAsync()
+    {
+        denuncias = await Arenas.DenunciasPendentesAsync();
+        arenas = await Arenas.ArenasAdminAsync(null);
+    }
+
+    private async Task Buscar() => arenas = await Arenas.ArenasAdminAsync(busca);
+
+    private async Task Resolver(DenunciaAdmin d, bool remover)
+    {
+        if (await Arenas.ResolverDenunciaAsync(d.Codigo, remover))
+            denuncias = await Arenas.DenunciasPendentesAsync();
+    }
+
+    private async Task Selo(ArenaAdmin a)
+    {
+        if (await Arenas.AlternarVerificadaAsync(a.Codigo))
+            await Buscar();
+    }
+
+    private async Task Suspender(ArenaAdmin a)
+    {
+        if (await Arenas.AlternarSuspensaAsync(a.Codigo))
+            await Buscar();
+    }
+
+    private static string LinkDe(DenunciaAdmin d) =>
+        d.PostCodigo is int p ? $"arena/{d.ArenaSlug}/post/{p}" : $"arena/{d.ArenaSlug}";
+
+    private static string MotivoTexto(MotivoDenuncia m) => m switch
+    {
+        MotivoDenuncia.Spam => "Spam",
+        MotivoDenuncia.Ofensivo => "Ofensivo",
+        MotivoDenuncia.Falso => "Falso",
+        _ => "Outro"
+    };
+}

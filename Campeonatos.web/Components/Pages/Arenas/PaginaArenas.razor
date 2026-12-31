@@ -1,0 +1,344 @@
+@page "/arenas"
+@layout LayoutArena
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@inject ArenaService Arenas
+@inject IJSRuntime JS
+@inject NavigationManager Navegacao
+
+@* Arenas: "Seguindo" (posts das arenas que a pessoa segue) e "Descobrir" (buscar, perto de mim).
+   Pública: quem não tem conta vê tudo; para seguir/curtir pede para entrar. *@
+
+<PageTitle>Arenas</PageTitle>
+
+<div class="arenas-pagina">
+    <header class="arenas-topo">
+        <h1>Arenas</h1>
+        @if (minhas.Count > 0)
+        {
+            <a class="botao-minha-arena tem" href="arena/@minhas[0].Slug">
+                <LogoArena Nome="@minhas[0].Nome" Foto="@minhas[0].Foto" Tamanho="pp" /> <span>Minha arena</span>
+            </a>
+        }
+        else
+        {
+            <a class="botao-minha-arena" href="arenas/criar"><i class="bi bi-plus-lg"></i> <span>Minha arena</span></a>
+        }
+    </header>
+
+    @if (logado)
+    {
+        <nav class="abas-arenas" aria-label="Ver">
+            <button type="button" class="@(aba == "seguindo" ? "on" : "")" @onclick="@(() => TrocarAba("seguindo"))">
+                <i class="bi bi-house-heart"></i> Seguindo
+            </button>
+            <button type="button" class="@(aba == "descobrir" ? "on" : "")" @onclick="@(() => TrocarAba("descobrir"))">
+                <i class="bi bi-compass"></i> Descobrir
+            </button>
+        </nav>
+    }
+
+    @if (seguindo.Count > 0)
+    {
+        <div class="historias" aria-label="Arenas que você segue">
+            @foreach (var a in seguindo)
+            {
+                <a class="historia" href="arena/@a.Slug" title="@a.Nome">
+                    <span class="anel"><LogoArena Nome="@a.Nome" Foto="@a.Foto" Tamanho="m" /></span>
+                    <span class="historia-nome">@NomeCurtoArena(a.Nome)</span>
+                </a>
+            }
+        </div>
+    }
+
+    @if (aba == "seguindo" && logado)
+    {
+        @if (carregandoFeed && feed.Count == 0)
+        {
+            <div class="carregando-centro"><span class="spinner-border text-primary"></span></div>
+        }
+        else if (feed.Count == 0)
+        {
+            <EstadoVazio Icone="bi-shop" Titulo="Siga arenas">
+                <button type="button" class="btn btn-primary btn-lg" @onclick="@(() => TrocarAba("descobrir"))"><i class="bi bi-compass"></i> Descobrir arenas</button>
+            </EstadoVazio>
+        }
+        else
+        {
+            <div class="feed">
+                @foreach (var post in feed)
+                {
+                    <CartaoPost @key="post.Codigo" Post="post" OnApagado="PostApagado" />
+                }
+            </div>
+            @if (temMaisFeed)
+            {
+                <div class="fim-lista" @ref="fimFeed">
+                    <button type="button" class="btn btn-outline-primary" disabled="@carregandoFeed" @onclick="CarregarMais">
+                        @if (carregandoFeed) { <span class="spinner-border spinner-border-sm"></span> } else { <span>Ver mais</span> }
+                    </button>
+                </div>
+            }
+            else
+            {
+                <div class="fim-lista texto"><i class="bi bi-check2-all"></i> Você viu tudo</div>
+            }
+        }
+    }
+    else
+    {
+        <div class="busca-arena">
+            <i class="bi bi-search"></i>
+            <input type="search" placeholder="Buscar arena ou cidade" aria-label="Buscar arena ou cidade" maxlength="60"
+                   @bind="busca" @bind:event="oninput" @bind:after="BuscarComCalma" />
+            <button type="button" class="perto @(latitude is not null ? "on" : "")" @onclick="PertoDeMim" disabled="@procurandoLocal" aria-label="Perto de mim">
+                @if (procurandoLocal) { <span class="spinner-border spinner-border-sm"></span> } else { <i class="bi bi-crosshair"></i> }
+            </button>
+        </div>
+        @if (avisoLocal is not null)
+        {
+            <div class="dica atencao mb-2"><i class="bi bi-geo-alt"></i> @avisoLocal</div>
+        }
+
+        <h2 class="arenas-secao">
+            @if (!string.IsNullOrWhiteSpace(busca)) { <span><i class="bi bi-search"></i> Resultados</span> }
+            else if (latitude is not null) { <span><i class="bi bi-geo-alt-fill"></i> Perto de você</span> }
+            else { <span><i class="bi bi-fire"></i> Em alta</span> }
+        </h2>
+
+        @if (cartoes is null)
+        {
+            <div class="carregando-centro"><span class="spinner-border text-primary"></span></div>
+        }
+        else if (cartoes.Count == 0)
+        {
+            <EstadoVazio Icone="bi-search" Titulo="Nenhuma arena encontrada">
+                <a class="btn btn-primary btn-lg" href="arenas/criar"><i class="bi bi-plus-lg"></i> Criar minha arena</a>
+            </EstadoVazio>
+        }
+        else
+        {
+            <div class="lista-arenas">
+                @foreach (var a in cartoes)
+                {
+                    <div class="arena-cartao" @key="a.Codigo">
+                        <a class="arena-cartao-link" href="arena/@a.Slug">
+                            @if (a.Capa is not null)
+                            {
+                                <span class="arena-cartao-capa" style="background-image:url('@FotoService.Url(a.Capa)')"></span>
+                            }
+                            <LogoArena Nome="@a.Nome" Foto="@a.Foto" Tamanho="m" />
+                            <span class="arena-cartao-texto">
+                                <b>@a.Nome @if (a.Verificada) {<i class="bi bi-patch-check-fill selo-verificado"></i>}</b>
+                                <small>
+                                    <i class="bi bi-geo-alt"></i>
+                                    @if (a.DistanciaKm is double km) { <span>@Distancia(km) · </span> } else { <span>@a.Cidade - @a.Uf · </span> }
+                                    <span class="numero">@TempoRelativo.Numero(SeguidoresDe(a))</span> @(SeguidoresDe(a) == 1 ? "seguidor" : "seguidores")
+                                </small>
+                                @if (a.ProximoCampeonato is DateOnly data)
+                                {
+                                    <span class="selo-camp"><i class="bi bi-trophy-fill"></i> Campeonato @data.ToString("dd/MM")</span>
+                                }
+                            </span>
+                        </a>
+                        @if (!a.EhMinha)
+                        {
+                            var seg = SegueDe(a);
+                            <button type="button" class="botao-seguir pequeno @(seg ? "seguindo" : "")" @onclick="() => Seguir(a)" aria-label="@(seg ? "Seguindo" : "Seguir")">
+                                @if (seg) { <i class="bi bi-check-lg"></i> } else { <span>Seguir</span> }
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "aba")] public string? AbaPedida { get; set; }
+
+    private bool logado;
+    private string aba = "descobrir";
+    private List<ArenaMini> minhas = new();
+    private List<ArenaMini> seguindo = new();
+
+    // Descobrir
+    private string? busca;
+    private double? latitude;
+    private double? longitude;
+    private bool procurandoLocal;
+    private string? avisoLocal;
+    private List<ArenaCartao>? cartoes;
+    private readonly Dictionary<int, (bool Seguindo, int Total)> mudancas = new();
+    private CancellationTokenSource? esperaBusca;
+
+    // Seguindo (feed)
+    private readonly List<PostVisto> feed = new();
+    private bool carregandoFeed;
+    private bool temMaisFeed = true;
+    private ElementReference fimFeed;
+    private bool observarFim;
+    private DotNetObjectReference<PaginaArenas>? referencia;
+
+    protected override async Task OnInitializedAsync()
+    {
+        logado = await Arenas.UsuarioAsync() is not null;
+        if (logado)
+        {
+            minhas = await Arenas.MinhasArenasAsync();
+            seguindo = await Arenas.SeguindoAsync();
+        }
+
+        aba = AbaPedida switch
+        {
+            "descobrir" => "descobrir",
+            "seguindo" when logado => "seguindo",
+            _ => logado && (seguindo.Count > 0 || minhas.Count > 0) ? "seguindo" : "descobrir"
+        };
+
+        if (aba == "seguindo") await CarregarFeedAsync();
+        else await BuscarAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (observarFim && aba == "seguindo" && temMaisFeed)
+        {
+            observarFim = false;
+            referencia ??= DotNetObjectReference.Create(this);
+            try { await JS.InvokeVoidAsync("arenaApp.observarFim", fimFeed, referencia); }
+            catch (JSDisconnectedException) { }
+        }
+    }
+
+    private async Task TrocarAba(string nova)
+    {
+        if (aba == nova) return;
+        aba = nova;
+        if (aba == "seguindo" && feed.Count == 0) await CarregarFeedAsync();
+        if (aba == "descobrir" && cartoes is null) await BuscarAsync();
+    }
+
+    // ---------- Seguindo ----------
+
+    private async Task CarregarFeedAsync()
+    {
+        if (carregandoFeed || !temMaisFeed) return;
+        carregandoFeed = true;
+        try
+        {
+            var ultimo = feed.LastOrDefault();
+            var novos = await Arenas.FeedAsync(ultimo?.Data, ultimo?.Codigo);
+            feed.AddRange(novos.Where(n => feed.All(f => f.Codigo != n.Codigo)));
+            temMaisFeed = novos.Count >= 8;
+            observarFim = temMaisFeed;
+        }
+        finally
+        {
+            carregandoFeed = false;
+        }
+    }
+
+    [JSInvokable]
+    public async Task CarregarMais()
+    {
+        await CarregarFeedAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void PostApagado(int codigo) => feed.RemoveAll(p => p.Codigo == codigo);
+
+    // ---------- Descobrir ----------
+
+    private async Task BuscarComCalma()
+    {
+        esperaBusca?.Cancel();
+        esperaBusca = new CancellationTokenSource();
+        var token = esperaBusca.Token;
+        try
+        {
+            await Task.Delay(350, token);
+            await BuscarAsync();
+        }
+        catch (TaskCanceledException) { }
+    }
+
+    private async Task BuscarAsync()
+    {
+        cartoes = await Arenas.DescobrirAsync(busca, latitude, longitude);
+        mudancas.Clear();
+    }
+
+    private async Task PertoDeMim()
+    {
+        if (latitude is not null)
+        {
+            latitude = longitude = null;
+            await BuscarAsync();
+            return;
+        }
+
+        procurandoLocal = true;
+        avisoLocal = null;
+        try
+        {
+            var posicao = await JS.InvokeAsync<double[]?>("arenaApp.localizacao");
+            if (posicao is { Length: 2 })
+            {
+                latitude = posicao[0];
+                longitude = posicao[1];
+                await BuscarAsync();
+            }
+            else
+            {
+                avisoLocal = "Localização não liberada. Busque pela cidade.";
+            }
+        }
+        finally
+        {
+            procurandoLocal = false;
+        }
+    }
+
+    private bool SegueDe(ArenaCartao a) => mudancas.TryGetValue(a.Codigo, out var m) ? m.Seguindo : a.Seguindo;
+    private int SeguidoresDe(ArenaCartao a) => mudancas.TryGetValue(a.Codigo, out var m) ? m.Total : a.Seguidores;
+
+    private async Task Seguir(ArenaCartao a)
+    {
+        if (!logado)
+        {
+            Navegacao.NavigateTo("entrar?ReturnUrl=%2Farenas");
+            return;
+        }
+
+        // Muda na hora; depois confirma com o servidor
+        var antes = SegueDe(a);
+        mudancas[a.Codigo] = (!antes, Math.Max(0, SeguidoresDe(a) + (antes ? -1 : 1)));
+        if (await Arenas.AlternarSeguirAsync(a.Codigo) is { } r)
+            mudancas[a.Codigo] = r;
+        seguindo = await Arenas.SeguindoAsync();
+    }
+
+    // ---------- Textos ----------
+
+    // "Arena Praia Guaíra" -> "Praia Guaíra" (cabe embaixo da bolinha)
+    private static string NomeCurtoArena(string nome)
+    {
+        var semArena = nome.StartsWith("Arena ", StringComparison.OrdinalIgnoreCase) ? nome[6..] : nome;
+        return semArena.Length > 14 ? semArena[..13].TrimEnd() + "…" : semArena;
+    }
+
+    private static string Distancia(double km) => km < 1 ? "< 1 km" : $"{km:0} km";
+
+    public async ValueTask DisposeAsync()
+    {
+        esperaBusca?.Cancel();
+        if (temMaisFeed && referencia is not null)
+        {
+            try { await JS.InvokeVoidAsync("arenaApp.pararDeObservar", fimFeed); }
+            catch (Exception) { }
+        }
+        referencia?.Dispose();
+    }
+}

@@ -1,0 +1,41 @@
+@page "/perfil/{Codigo:int}"
+@layout LayoutArena
+@inject PerfilService Perfis
+
+@* Perfil que os outros veem: foto, nome, cidade, frase, Instagram e números.
+   Telefone, e-mail e CPF nunca aparecem aqui. *@
+
+@if (perfil is null)
+{
+    <PageTitle>Perfil não encontrado</PageTitle>
+    <EstadoVazio Icone="bi-person" Titulo="Perfil não encontrado" />
+}
+else
+{
+    <PageTitle>@perfil.Nome</PageTitle>
+    <div class="perfil-u">
+        <CabecalhoPerfil Perfil="perfil" />
+        <div class="pu-numeros">
+            <div><b class="numero">@perfil.Inscricoes</b><span>@(perfil.Inscricoes == 1 ? "campeonato" : "campeonatos")</span></div>
+            <div><b class="numero">@perfil.Organizo</b><span>organiza</span></div>
+            <div><b class="numero">@perfil.ArenasSeguidas</b><span>@(perfil.ArenasSeguidas == 1 ? "arena" : "arenas")</span></div>
+        </div>
+        @if (perfil.MinhaArena is { } arena)
+        {
+            <a class="chip-arena" href="arena/@arena.Slug">
+                <LogoArena Nome="@arena.Nome" Foto="@arena.Foto" Tamanho="pp" />
+                <span>@arena.Nome</span>
+                @if (arena.Verificada) {<i class="bi bi-patch-check-fill selo-verificado"></i>}
+                <i class="bi bi-chevron-right"></i>
+            </a>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public int Codigo { get; set; }
+
+    private ResumoPerfil? perfil;
+
+    protected override async Task OnParametersSetAsync() => perfil = await Perfis.ResumoAsync(Codigo);
+}

@@ -8,7 +8,10 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting.WindowsServices;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 
 // Como serviço do Windows, a pasta "atual" é a System32: usa a pasta do próprio sistema
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -64,6 +67,9 @@ builder.Services.AddScoped<ClassificacaoService>();
 builder.Services.AddScoped<MataMataService>();
 builder.Services.AddScoped<TutorialService>();
 builder.Services.AddScoped<AdministracaoService>();
+builder.Services.AddSingleton<FotoService>();
+builder.Services.AddScoped<ArenaService>();
+builder.Services.AddScoped<PerfilService>();
 
 // Atrás de um túnel/hospedagem (Cloudflare, Azure etc.), o sistema fica num proxy.
 // Sem isto, o app pensa que o acesso é http em localhost e os formulários falham
@@ -92,6 +98,24 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
+
+// Fotos das arenas: ficam fora da pasta do sistema (C:\CampeonatosArquivos\fotos) e são só leitura aqui.
+// Nomes aleatórios e sem lista de pasta; se a pasta não puder ser usada, o resto do sistema funciona normal.
+var fotos = app.Services.GetRequiredService<FotoService>();
+if (fotos.Problema is null)
+{
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(fotos.PastaFotos),
+        RequestPath = "/fotos",
+        OnPrepareResponse = c =>
+        {
+            // O nome muda quando a foto muda: pode guardar no celular por 1 ano
+            c.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable";
+            c.Context.Response.Headers.XContentTypeOptions = "nosniff";
+        }
+    });
+}
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -140,5 +164,51 @@ app.MapPost("/sair", async (HttpContext contexto) =>
     contexto.Response.Cookies.Delete("tutorial_adiado");
     return Results.Redirect("/entrar");
 });
+
+// Depois de trocar o nome no perfil: renova o login com os dados do banco (o nome fica no cookie).
+// Não recebe nada de fora e sempre volta para /perfil.
+app.MapGet("/conta/renovar", async (HttpContext contexto, IDbContextFactory<CampeonatoContext> dbFactory) =>
+{
+    if (!int.TryParse(contexto.User.FindFirstValue(ClaimTypes.NameIdentifier), out var codigo))
+        return Results.Redirect("/entrar");
+
+    await using var db = await dbFactory.CreateDbContextAsync();
+    var usuario = await db.Usuarios.FirstOrDefaultAsync(u => u.Codigo == codigo);
+    if (usuario is null)
+        return Results.Redirect("/entrar");
+
+    var atual = await contexto.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    await LoginHelper.EntrarAsync(contexto, usuario, atual.Properties?.IsPersistent ?? false);
+    return Results.Redirect("/perfil");
+}).RequireAuthorization();
+
+// Só no desenvolvimento: mostra no console o endereço para abrir no celular (o IP do PC pode mudar)
+if (app.Environment.IsDevelopment())
+{
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        var portas = app.Urls
+            .Where(u => u.Contains("0.0.0.0") || u.Contains("[::]") || u.Contains("*") || u.Contains("+"))
+            .Select(u => new Uri(u.Replace("*", "0.0.0.0").Replace("+", "0.0.0.0")).Port)
+            .Distinct()
+            .ToList();
+        if (portas.Count == 0)
+        {
+            app.Logger.LogWarning("CELULAR: este perfil só abre no próprio PC. Escolha o perfil \"Celular\" no botão ▶ do Visual Studio.");
+            return;
+        }
+
+        var ips = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+            .Select(a => a.Address)
+            .Where(a => a.AddressFamily == AddressFamily.InterNetwork && !a.ToString().StartsWith("169.254."))
+            .Select(a => a.ToString())
+            .Distinct();
+        foreach (var ip in ips)
+            foreach (var porta in portas)
+                app.Logger.LogWarning("CELULAR (mesmo Wi-Fi): http://{Ip}:{Porta}", ip, porta);
+    });
+}
 
 app.Run();

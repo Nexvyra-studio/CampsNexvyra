@@ -1,0 +1,36 @@
+@* Topo do perfil (meu e o público): foto com anel, nome, cidade, Instagram e frase *@
+<div class="pu-topo">
+    <div class="pu-foto">
+        <Avatar Nome="@Perfil.Nome" Foto="@Perfil.Foto" />
+        @if (Perfil.EhEu)
+        {
+            <a class="cam" href="perfil/editar" aria-label="Trocar foto"><i class="bi bi-camera-fill"></i></a>
+        }
+    </div>
+    <h1 class="pu-nome">@Perfil.Nome</h1>
+    @if (Perfil.Cidade is not null || Perfil.Instagram is not null)
+    {
+        <div class="pu-sub">
+            @if (Perfil.Cidade is not null)
+            {
+                <span><i class="bi bi-geo-alt"></i> @Perfil.Cidade - @Perfil.Uf</span>
+            }
+            @if (Perfil.Instagram is not null)
+            {
+                <a href="@($"https://instagram.com/{Perfil.Instagram}")" target="_blank" rel="noopener"><i class="bi bi-instagram"></i> @Perfil.Instagram</a>
+            }
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(Perfil.Bio))
+    {
+        <p class="pu-bio">@Perfil.Bio</p>
+    }
+    @if (Perfil.EhEu)
+    {
+        <a class="pu-editar" href="perfil/editar"><i class="bi bi-pencil"></i> Editar perfil</a>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ResumoPerfil Perfil { get; set; } = null!;
+}

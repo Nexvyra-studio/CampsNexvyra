@@ -1,1 +1,0 @@
-﻿select * from Campeonato where codigo = 4

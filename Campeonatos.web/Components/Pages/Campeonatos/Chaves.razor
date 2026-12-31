@@ -5,6 +5,7 @@
 @inject ChaveService ChaveServico
 @inject ClassificacaoService ClassificacaoServico
 @inject MataMataService MataMataServico
+@inject AoVivoService AoVivo
 @inject OrganizacaoService Organizacao
 @inject NavigationManager Navegacao
 
@@ -109,7 +110,7 @@ else
                             </div>
                             @if (divisaoDaDupla.Any())
                             {
-                                <div class="legenda-divisoes" title="Desempate: vitórias, saldo de sets, saldo de pontos, confronto direto.">
+                                <div class="legenda-divisoes" title="Desempate: @ClassificacaoService.TextoDesempate(campeonato.CriterioDesempate).">
                                     @for (var d = 0; d < campeonato.Divisoes; d++)
                                     {
                                         <span class="linha-divisao-@d">@PremiacaoRegras.NomeDivisao(d)</span>
@@ -118,7 +119,7 @@ else
                             }
                             else
                             {
-                                <div class="small text-muted">Em verde, quem se classifica. Desempate: vitórias, saldo de sets, saldo de pontos, confronto direto.</div>
+                                <div class="small text-muted">Em verde, quem se classifica. Desempate: @ClassificacaoService.TextoDesempate(campeonato.CriterioDesempate).</div>
                             }
                         </div>
                     </div>
@@ -177,21 +178,54 @@ else
             }
         }
 
-        @* ---------- Jogos da fase de grupos ---------- *@
+        @* ---------- Jogos da fase de grupos (com placar, igual à tabela do QR) ---------- *@
         <h2 class="secao-titulo"><i class="bi bi-calendar3"></i> Jogos da fase de grupos</h2>
         <div class="row g-3 mb-3">
             @foreach (var chave in chavesSalvas)
             {
+                var jogosDaChave = jogosGrupos.Where(x => x.Chave == chave.Nome).ToList();
+                var feitos = jogosDaChave.Count(x => x.Status == StatusPartida.Encerrada);
                 <div class="col-12 col-md-6 col-xl-4">
                     <div class="card shadow-sm h-100">
                         <div class="card-body">
-                            <h5 class="card-title">@chave.Nome</h5>
-                            @foreach (var rodada in chave.Jogos.GroupBy(j => j.Rodada).OrderBy(g => g.Key))
-                            {
-                                <div class="small fw-semibold mt-2">Rodada @rodada.Key</div>
-                                @foreach (var jogo in rodada)
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <h5 class="card-title mb-0">@chave.Nome</h5>
+                                @if (jogosDaChave.Any())
                                 {
-                                    <div class="small py-1">@jogo.DuplaA <span class="text-muted">x</span> @jogo.DuplaB</div>
+                                    <span class="badge @(feitos == jogosDaChave.Count ? "status-encerrado" : "bg-light text-dark border")">@feitos/@jogosDaChave.Count jogos</span>
+                                }
+                            </div>
+                            @if (jogosDaChave.Any())
+                            {
+                                @foreach (var rodada in jogosDaChave.GroupBy(x => x.Rodada).OrderBy(g => g.Key))
+                                {
+                                    <div class="rodada-titulo">Rodada @rodada.Key</div>
+                                    @foreach (var j in rodada)
+                                    {
+                                        var jogando = j.Status == StatusPartida.EmAndamento;
+                                        <div class="jogo-resultado @(jogando ? "jogando" : "")">
+                                            <span class="@(j.VenceuA == true ? "venceu" : j.VenceuA == false ? "perdeu" : "")">@j.NomeA</span>
+                                            <span class="placar">
+                                                @if (jogando)
+                                                {
+                                                    <span class="ao-vivo">@(j.Quadra ?? "ao vivo")</span>
+                                                }
+                                                @(j.Placar ?? "x")
+                                            </span>
+                                            <span class="text-end @(j.VenceuA == false ? "venceu" : j.VenceuA == true ? "perdeu" : "")">@j.NomeB</span>
+                                        </div>
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                @foreach (var rodada in chave.Jogos.GroupBy(j => j.Rodada).OrderBy(g => g.Key))
+                                {
+                                    <div class="small fw-semibold mt-2">Rodada @rodada.Key</div>
+                                    @foreach (var jogo in rodada)
+                                    {
+                                        <div class="small py-1">@jogo.DuplaA <span class="text-muted">x</span> @jogo.DuplaB</div>
+                                    }
                                 }
                             }
                         </div>
@@ -527,6 +561,7 @@ else
 
     // Depois de confirmado
     private List<ChaveComJogos> chavesSalvas = new();
+    private List<JogoTabela> jogosGrupos = new();   // jogos dos grupos com placar
     private List<ClassificacaoChave> classificacao = new();
     private List<FaseMataMata> mataMata = new();
     private HashSet<int> classificados = new();
@@ -588,6 +623,7 @@ else
             classificacao = await ClassificacaoServico.ObterAsync(Codigo);
             mataMata = await MataMataServico.ObterAsync(Codigo);
             podio = await MataMataServico.ObterPodioAsync(Codigo);
+            jogosGrupos = await AoVivo.ListarJogosDosGruposAsync(Codigo);
 
             fasesSalvas = await db.Fases.AsNoTracking()
                 .Where(f => f.CampeonatoCodigo == Codigo)

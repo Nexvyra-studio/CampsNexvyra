@@ -56,6 +56,29 @@ public class MunicipioService
         return DaUf(uf).FirstOrDefault(m => SlugGerador.Gerar(m.Nome) == procurado);
     }
 
+    // Cidade mais perto de um ponto (centro da cidade). Serve para dar nome a uma localização do GPS.
+    public Municipio? MaisProxima(double latitude, double longitude)
+    {
+        Municipio? melhor = null;
+        var menor = double.MaxValue;
+        foreach (var lista in _porUf.Values)
+        {
+            foreach (var m in lista)
+            {
+                // Atalho barato antes da conta completa
+                if (Math.Abs(m.Latitude - latitude) > 1.5 || Math.Abs(m.Longitude - longitude) > 1.5)
+                    continue;
+                var d = DistanciaKm(latitude, longitude, m.Latitude, m.Longitude);
+                if (d < menor)
+                {
+                    menor = d;
+                    melhor = m;
+                }
+            }
+        }
+        return menor <= 80 ? melhor : null;
+    }
+
     // Distância em km entre dois pontos (fórmula de Haversine)
     public static double DistanciaKm(double lat1, double lon1, double lat2, double lon2)
     {

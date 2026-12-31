@@ -1,0 +1,93 @@
+@page "/arena/{Slug}/editar"
+@layout LayoutArena
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject ArenaService Arenas
+@inject NavigationManager Navegacao
+
+<PageTitle>Editar arena</PageTitle>
+
+@if (!carregado)
+{
+    <div class="carregando-centro"><span class="spinner-border text-primary"></span></div>
+}
+else if (formulario is null)
+{
+    <EstadoVazio Icone="bi-signpost-split" Titulo="Página não encontrada">
+        <a class="btn btn-primary" href="arenas">Ver arenas</a>
+    </EstadoVazio>
+}
+else
+{
+    <CabecalhoPagina Titulo="Editar arena" VoltarLink="@($"arena/{Slug}")" VoltarTexto="Perfil" />
+
+    <FormularioArena Formulario="formulario" TextoBotao="Salvar" CancelarLink="@($"arena/{Slug}")" Salvando="salvando" Erro="@erro" OnSalvar="Salvar" />
+
+    @if (bloqueados.Count > 0)
+    {
+        <section class="card mt-4">
+            <div class="card-body">
+                <h2 class="secao-titulo"><i class="bi bi-person-slash"></i> Bloqueados</h2>
+                <ul class="lista-bloqueados">
+                    @foreach (var b in bloqueados)
+                    {
+                        <li>
+                            <Avatar Nome="@b.Nome" Pequeno="true" /> <span>@b.Nome</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" @onclick="() => Desbloquear(b.UsuarioCodigo)">Desbloquear</button>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+
+    private ArenaFormulario? formulario;
+    private int arenaCodigo;
+    private List<(int UsuarioCodigo, string Nome)> bloqueados = new();
+    private bool carregado;
+    private bool salvando;
+    private string? erro;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var dados = await Arenas.FormularioParaEditarAsync(Slug);
+        if (dados is { } d)
+        {
+            formulario = d.Formulario;
+            arenaCodigo = d.Codigo;
+            bloqueados = await Arenas.BloqueadosAsync(arenaCodigo);
+        }
+        carregado = true;
+    }
+
+    private async Task Salvar()
+    {
+        if (formulario is null || salvando) return;
+        salvando = true;
+        erro = null;
+        try
+        {
+            var r = await Arenas.EditarAsync(Slug, formulario);
+            if (r.Ok)
+            {
+                Navegacao.NavigateTo($"arena/{r.Slug}");
+                return;
+            }
+            erro = r.Erro;
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+
+    private async Task Desbloquear(int usuarioCodigo)
+    {
+        if (await Arenas.DesbloquearAsync(arenaCodigo, usuarioCodigo))
+            bloqueados.RemoveAll(b => b.UsuarioCodigo == usuarioCodigo);
+    }
+}

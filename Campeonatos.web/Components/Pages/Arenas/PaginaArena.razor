@@ -1,0 +1,480 @@
+@page "/arena/{Slug}"
+@layout LayoutArena
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@inject ArenaService Arenas
+@inject IJSRuntime JS
+@inject NavigationManager Navegacao
+
+@* Perfil público da arena: capa, foto, seguir, contato, próximo campeonato,
+   posts (grade), campeonatos e informações. O dono vê "Editar" e o botão de novo post. *@
+
+@if (perfil is null)
+{
+    @if (carregado)
+    {
+        <PageTitle>Arena não encontrada</PageTitle>
+        <EstadoVazio Icone="bi-shop" Titulo="Arena não encontrada">
+            <a class="btn btn-primary" href="arenas"><i class="bi bi-compass"></i> Ver arenas</a>
+        </EstadoVazio>
+    }
+    else
+    {
+        <div class="carregando-centro"><span class="spinner-border text-primary"></span></div>
+    }
+}
+else
+{
+    var a = perfil.Arena;
+    <PageTitle>@a.Nome</PageTitle>
+
+    <div class="perfil-arena">
+        <div class="perfil-capa @(a.Capa is null ? "sem-capa" : "")" style="@(a.Capa is null ? "" : $"background-image:url('{FotoService.Url(a.Capa)}')")">
+            <a class="perfil-voltar" href="arenas" aria-label="Voltar"><i class="bi bi-arrow-left"></i></a>
+        </div>
+
+        <div class="perfil-topo">
+            <LogoArena Nome="@a.Nome" Foto="@a.Foto" Tamanho="g" />
+            <div class="perfil-acoes">
+                <button type="button" class="botao-circulo" aria-label="Compartilhar" @onclick="Compartilhar"><i class="bi bi-share"></i></button>
+                @if (perfil.PodeEditar)
+                {
+                    <a class="botao-seguir seguindo" href="arena/@a.Slug/editar"><i class="bi bi-pencil"></i> Editar</a>
+                }
+                else
+                {
+                    <button type="button" class="botao-seguir @(perfil.Seguindo ? "seguindo" : "")" @onclick="Seguir" disabled="@seguindoAgora">
+                        @if (perfil.Seguindo) { <i class="bi bi-check-lg"></i> <span>Seguindo</span> }
+                        else { <i class="bi bi-plus-lg"></i> <span>Seguir</span> }
+                    </button>
+                }
+            </div>
+        </div>
+
+        @if (aviso is not null)
+        {
+            <div class="perfil-aviso" role="status"><i class="bi bi-check2-circle"></i> @aviso</div>
+        }
+
+        @if (a.Suspensa)
+        {
+            <div class="alert alert-danger mx-3 mt-3 mb-0 aviso-acao"><i class="bi bi-slash-circle"></i> Arena suspensa: só você vê</div>
+        }
+
+        <div class="perfil-nome">
+            <h1>@a.Nome @if (a.Verificada) {<i class="bi bi-patch-check-fill selo-verificado" title="Verificada"></i>}</h1>
+            <div class="perfil-arroba">@@@a.Slug</div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(a.Bio))
+        {
+            <p class="perfil-bio">@a.Bio</p>
+        }
+
+        <div class="perfil-chips">
+            <span><i class="bi bi-geo-alt"></i> @a.Cidade - @a.Uf</span>
+            @if (a.Quadras is byte q)
+            {
+                <span><i class="bi bi-grid-3x2-gap"></i> @q @(q == 1 ? "quadra" : "quadras")</span>
+            }
+            <span><i class="bi @IconeTipo(a.Tipo)"></i> @TextoTipo(a.Tipo)</span>
+            @if (!string.IsNullOrWhiteSpace(a.Horario))
+            {
+                <span><i class="bi bi-clock"></i> @a.Horario</span>
+            }
+        </div>
+
+        <div class="perfil-numeros">
+            <div><b class="numero">@TempoRelativo.Numero(perfil.Seguidores)</b><span>@(perfil.Seguidores == 1 ? "seguidor" : "seguidores")</span></div>
+            <button type="button" @onclick="@(() => TrocarAba("posts"))"><b class="numero">@TempoRelativo.Numero(perfil.Posts)</b><span>posts</span></button>
+            <button type="button" @onclick="@(() => TrocarAba("campeonatos"))"><b class="numero">@TempoRelativo.Numero(perfil.Campeonatos)</b><span>campeonatos</span></button>
+        </div>
+
+        <div class="perfil-contato">
+            <a class="wa" href="@($"https://wa.me/55{a.WhatsApp}")" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i><span>WhatsApp</span></a>
+            @if (!string.IsNullOrEmpty(a.Instagram))
+            {
+                <a class="ig" href="@($"https://instagram.com/{a.Instagram}")" target="_blank" rel="noopener"><i class="bi bi-instagram"></i><span>Instagram</span></a>
+            }
+            <a class="mapa" href="@LinkMapa(a)" target="_blank" rel="noopener"><i class="bi bi-geo-alt-fill"></i><span>Como chegar</span></a>
+        </div>
+
+        @if (perfil.Proximo is { } prox)
+        {
+            <h2 class="perfil-secao">Próximo campeonato</h2>
+            <a class="camp-destaque" href="@prox.Link">
+                <span class="camp-data">
+                    @if (prox.Data is DateOnly d) { <b>@d.Day</b><small>@Mes(d)</small> } else { <i class="bi bi-calendar-event"></i> }
+                </span>
+                <span class="camp-texto">
+                    <b>@prox.Nome</b>
+                    <small><i class="bi @(prox.Modalidade == Modalidade.Areia ? "bi-sun" : "bi-building")"></i> @prox.Inscritos @(prox.Inscritos == 1 ? "inscrito" : "inscritos")</small>
+                </span>
+                <span class="camp-ir">Inscrever</span>
+            </a>
+        }
+
+        <nav class="perfil-abas" aria-label="Conteúdo">
+            <button type="button" class="@(aba == "posts" ? "on" : "")" aria-label="Posts" @onclick="@(() => TrocarAba("posts"))"><i class="bi bi-grid-3x3"></i></button>
+            <button type="button" class="@(aba == "campeonatos" ? "on" : "")" aria-label="Campeonatos" @onclick="@(() => TrocarAba("campeonatos"))"><i class="bi bi-trophy"></i></button>
+            <button type="button" class="@(aba == "info" ? "on" : "")" aria-label="Informações" @onclick="@(() => TrocarAba("info"))"><i class="bi bi-info-circle"></i></button>
+        </nav>
+
+        @if (aba == "posts")
+        {
+            @if (miniaturas is null)
+            {
+                <div class="carregando-centro"><span class="spinner-border text-primary"></span></div>
+            }
+            else if (miniaturas.Count == 0)
+            {
+                <EstadoVazio Icone="bi-camera" Titulo="@(perfil.PodeEditar ? "Faça o 1º post" : "Nenhum post ainda")">
+                    @if (perfil.PodeEditar && !a.Suspensa)
+                    {
+                        <a class="btn btn-primary btn-lg" href="arena/@a.Slug/novo-post"><i class="bi bi-plus-lg"></i> Novo post</a>
+                    }
+                </EstadoVazio>
+            }
+            else
+            {
+                <div class="grade-posts">
+                    @foreach (var m in miniaturas)
+                    {
+                        <a href="arena/@a.Slug/post/@m.Codigo" @key="m.Codigo" class="grade-item">
+                            <img src="@FotoService.Url(m.Arquivo)" alt="" loading="lazy" />
+                            @if (m.Fotos > 1)
+                            {
+                                <i class="bi bi-images grade-multi"></i>
+                            }
+                            <span class="grade-info"><i class="bi bi-heart-fill"></i> @m.Curtidas <i class="bi bi-chat-fill"></i> @m.Comentarios</span>
+                        </a>
+                    }
+                </div>
+                @if (temMaisPosts)
+                {
+                    <div class="fim-lista" @ref="fimPosts">
+                        <button type="button" class="btn btn-outline-primary" disabled="@carregandoPosts" @onclick="CarregarMais">
+                            @if (carregandoPosts) { <span class="spinner-border spinner-border-sm"></span> } else { <span>Ver mais</span> }
+                        </button>
+                    </div>
+                }
+            }
+        }
+        else if (aba == "campeonatos")
+        {
+            @if (campeonatos is null)
+            {
+                <div class="carregando-centro"><span class="spinner-border text-primary"></span></div>
+            }
+            else if (campeonatos.Count == 0)
+            {
+                <EstadoVazio Icone="bi-trophy" Titulo="Nenhum campeonato ainda" />
+            }
+            else
+            {
+                <div class="lista-camps">
+                    @foreach (var c in campeonatos)
+                    {
+                        <div class="camp-linha" @key="c.Slug">
+                            <a href="@c.Link" class="camp-linha-link">
+                                <span class="camp-data @(c.Status == StatusCampeonato.Encerrado ? "passado" : "")">
+                                    @if (c.Data is DateOnly d) { <b>@d.Day</b><small>@Mes(d)</small> } else { <i class="bi bi-calendar-event"></i> }
+                                </span>
+                                <span class="camp-texto">
+                                    <b>@c.Nome</b>
+                                    <small>
+                                        <span class="status-camp @ClasseStatus(c)">@TextoStatus(c)</span>
+                                        · @c.Inscritos @(c.Inscritos == 1 ? "inscrito" : "inscritos")
+                                    </small>
+                                </span>
+                                <i class="bi bi-chevron-right text-muted"></i>
+                            </a>
+                            @if (perfil.PodeEditar)
+                            {
+                                <button type="button" class="camp-tirar" title="Tirar do perfil" aria-label="Tirar do perfil" @onclick="() => TirarCampeonato(c)">
+                                    @if (confirmarTirar == c.Slug) { <span>Tirar?</span> } else { <i class="bi bi-x-lg"></i> }
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            <div class="perfil-info">
+                <div><i class="bi bi-geo-alt"></i> <span>@(string.IsNullOrWhiteSpace(a.Endereco) ? $"{a.Cidade} - {a.Uf}" : $"{a.Endereco} · {a.Cidade} - {a.Uf}")</span></div>
+                @if (!string.IsNullOrWhiteSpace(a.Horario))
+                {
+                    <div><i class="bi bi-clock"></i> <span>@a.Horario</span></div>
+                }
+                <div><i class="bi @IconeTipo(a.Tipo)"></i> <span>@TextoTipo(a.Tipo)@(a.Quadras is byte q2 ? $" · {q2} {(q2 == 1 ? "quadra" : "quadras")}" : "")</span></div>
+                <div><i class="bi bi-whatsapp"></i> <span>@Telefone(a.WhatsApp)</span></div>
+                <div><i class="bi bi-calendar-heart"></i> <span>Desde @a.DataCriacao.ToString("MM/yyyy")</span></div>
+
+                @if (perfil.EhAdmin)
+                {
+                    <div class="perfil-admin">
+                        <span class="perfil-admin-titulo"><i class="bi bi-shield-lock"></i> Administração</span>
+                        <button type="button" class="btn btn-sm @(a.Verificada ? "btn-primary" : "btn-outline-primary")" @onclick="AlternarSelo">
+                            <i class="bi bi-patch-check"></i> @(a.Verificada ? "Verificada" : "Dar selo")
+                        </button>
+                        <button type="button" class="btn btn-sm @(a.Suspensa ? "btn-danger" : "btn-outline-danger")" @onclick="AlternarSuspensa">
+                            <i class="bi bi-slash-circle"></i> @(a.Suspensa ? "Suspensa" : "Suspender")
+                        </button>
+                    </div>
+                }
+
+                @if (logado && !perfil.EhDono)
+                {
+                    @if (denunciando)
+                    {
+                        <div class="post-denuncia">
+                            <span><i class="bi bi-flag"></i> Motivo</span>
+                            <button type="button" class="chip-opcao" @onclick="() => Denunciar(MotivoDenuncia.Falso)">Perfil falso</button>
+                            <button type="button" class="chip-opcao" @onclick="() => Denunciar(MotivoDenuncia.Ofensivo)">Ofensivo</button>
+                            <button type="button" class="chip-opcao" @onclick="() => Denunciar(MotivoDenuncia.Spam)">Spam</button>
+                            <button type="button" class="chip-opcao" @onclick="() => Denunciar(MotivoDenuncia.Outro)">Outro</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <button type="button" class="link-denunciar" @onclick="() => denunciando = true"><i class="bi bi-flag"></i> Denunciar arena</button>
+                    }
+                }
+            </div>
+        }
+
+        @if (perfil.PodeEditar && !a.Suspensa)
+        {
+            <a class="botao-novo-post" href="arena/@a.Slug/novo-post" aria-label="Novo post"><i class="bi bi-plus-lg"></i></a>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+    [SupplyParameterFromQuery(Name = "aba")] public string? AbaPedida { get; set; }
+
+    private DadosPerfilArena? perfil;
+    private bool carregado;
+    private bool logado;
+    private string aba = "posts";
+    private bool seguindoAgora;
+    private bool denunciando;
+    private string? confirmarTirar;
+    private string? aviso;
+
+    private List<MiniaturaPost>? miniaturas;
+    private bool temMaisPosts;
+    private bool carregandoPosts;
+    private ElementReference fimPosts;
+    private bool observarFim;
+    private DotNetObjectReference<PaginaArena>? referencia;
+
+    private List<CampeonatoDaArena>? campeonatos;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        perfil = await Arenas.PerfilAsync(Slug);
+        logado = await Arenas.UsuarioAsync() is not null;
+        carregado = true;
+        miniaturas = null;
+        campeonatos = null;
+        if (perfil is null) return;
+
+        aba = AbaPedida is "campeonatos" or "info" ? AbaPedida : "posts";
+        await CarregarAbaAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (observarFim && aba == "posts" && temMaisPosts)
+        {
+            observarFim = false;
+            referencia ??= DotNetObjectReference.Create(this);
+            try { await JS.InvokeVoidAsync("arenaApp.observarFim", fimPosts, referencia); }
+            catch (JSDisconnectedException) { }
+        }
+    }
+
+    private async Task TrocarAba(string nova)
+    {
+        aba = nova;
+        await CarregarAbaAsync();
+    }
+
+    private async Task CarregarAbaAsync()
+    {
+        if (perfil is null) return;
+        if (aba == "posts" && miniaturas is null)
+        {
+            miniaturas = await Arenas.MiniaturasAsync(perfil.Arena.Codigo, 0);
+            temMaisPosts = miniaturas.Count >= ArenaService.PostsPorPagina;
+            observarFim = temMaisPosts;
+        }
+        else if (aba == "campeonatos" && campeonatos is null)
+        {
+            campeonatos = await Arenas.CampeonatosAsync(perfil.Arena.Codigo);
+        }
+    }
+
+    [JSInvokable]
+    public async Task CarregarMais()
+    {
+        if (perfil is null || miniaturas is null || carregandoPosts || !temMaisPosts) return;
+        carregandoPosts = true;
+        try
+        {
+            var mais = await Arenas.MiniaturasAsync(perfil.Arena.Codigo, miniaturas.Count);
+            miniaturas.AddRange(mais.Where(m => miniaturas.All(x => x.Codigo != m.Codigo)));
+            temMaisPosts = mais.Count >= ArenaService.PostsPorPagina;
+            observarFim = temMaisPosts;
+        }
+        finally
+        {
+            carregandoPosts = false;
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task Seguir()
+    {
+        if (perfil is null) return;
+        if (!logado)
+        {
+            Navegacao.NavigateTo("entrar?ReturnUrl=" + Uri.EscapeDataString($"/arena/{Slug}"));
+            return;
+        }
+
+        seguindoAgora = true;
+        // Muda na hora; depois confirma com o servidor
+        perfil.Seguindo = !perfil.Seguindo;
+        perfil.Seguidores = Math.Max(0, perfil.Seguidores + (perfil.Seguindo ? 1 : -1));
+        try
+        {
+            if (await Arenas.AlternarSeguirAsync(perfil.Arena.Codigo) is { } r)
+            {
+                perfil.Seguindo = r.Seguindo;
+                perfil.Seguidores = r.Total;
+            }
+        }
+        finally
+        {
+            seguindoAgora = false;
+        }
+    }
+
+    private async Task Compartilhar()
+    {
+        if (perfil is null) return;
+        var r = await JS.InvokeAsync<string>("arenaApp.compartilharLink", $"arena/{perfil.Arena.Slug}", perfil.Arena.Nome);
+        if (r == "copiado") await MostrarAviso("Link copiado");
+    }
+
+    private async Task TirarCampeonato(CampeonatoDaArena c)
+    {
+        if (perfil is null) return;
+        if (confirmarTirar != c.Slug)
+        {
+            confirmarTirar = c.Slug;
+            return;
+        }
+        confirmarTirar = null;
+        if (await Arenas.TirarCampeonatoAsync(perfil.Arena.Codigo, c.Slug))
+            campeonatos?.Remove(c);
+    }
+
+    private async Task Denunciar(MotivoDenuncia motivo)
+    {
+        if (perfil is null) return;
+        denunciando = false;
+        await Arenas.DenunciarAsync(perfil.Arena.Codigo, null, null, motivo);
+        await MostrarAviso("Denúncia enviada. Obrigado!");
+    }
+
+    private async Task AlternarSelo()
+    {
+        if (perfil is null) return;
+        if (await Arenas.AlternarVerificadaAsync(perfil.Arena.Codigo))
+            perfil.Arena.Verificada = !perfil.Arena.Verificada;
+    }
+
+    private async Task AlternarSuspensa()
+    {
+        if (perfil is null) return;
+        if (await Arenas.AlternarSuspensaAsync(perfil.Arena.Codigo))
+            perfil.Arena.Suspensa = !perfil.Arena.Suspensa;
+    }
+
+    private async Task MostrarAviso(string texto)
+    {
+        aviso = texto;
+        StateHasChanged();
+        await Task.Delay(2500);
+        if (aviso == texto) aviso = null;
+    }
+
+    private static string LinkMapa(Arena a)
+    {
+        // Ponto exato (GPS do dono): abre o mapa direto no lugar
+        if (a.LocalExato && a.Latitude is decimal lat && a.Longitude is decimal lon)
+            return "https://www.google.com/maps/search/?api=1&query="
+                   + lat.ToString(System.Globalization.CultureInfo.InvariantCulture) + ","
+                   + lon.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        var onde = string.IsNullOrWhiteSpace(a.Endereco) ? $"{a.Nome}, {a.Cidade} - {a.Uf}" : $"{a.Endereco}, {a.Cidade} - {a.Uf}";
+        return "https://www.google.com/maps/search/?api=1&query=" + Uri.EscapeDataString(onde);
+    }
+
+    private static string Mes(DateOnly d) =>
+        new[] { "JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ" }[d.Month - 1];
+
+    private static string IconeTipo(TipoArena t) => t switch
+    {
+        TipoArena.Quadra => "bi-building",
+        TipoArena.AreiaEQuadra => "bi-grid-1x2",
+        _ => "bi-sun"
+    };
+
+    private static string TextoTipo(TipoArena t) => t switch
+    {
+        TipoArena.Quadra => "Quadra",
+        TipoArena.AreiaEQuadra => "Areia e quadra",
+        _ => "Areia"
+    };
+
+    private static string TextoStatus(CampeonatoDaArena c) => c.Status switch
+    {
+        StatusCampeonato.Inscricoes when c.Aberto => "Inscrições abertas",
+        StatusCampeonato.Inscricoes => "Inscrições encerradas",
+        StatusCampeonato.FormacaoDuplas => "Formando duplas",
+        StatusCampeonato.EmAndamento => "Ao vivo",
+        _ => "Encerrado"
+    };
+
+    private static string ClasseStatus(CampeonatoDaArena c) => c.Status switch
+    {
+        StatusCampeonato.Inscricoes when c.Aberto => "aberto",
+        StatusCampeonato.EmAndamento => "ao-vivo",
+        StatusCampeonato.Encerrado => "encerrado",
+        _ => ""
+    };
+
+    private static string Telefone(string n) => n.Length switch
+    {
+        11 => $"({n[..2]}) {n[2..7]}-{n[7..]}",
+        10 => $"({n[..2]}) {n[2..6]}-{n[6..]}",
+        _ => n
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        if (referencia is not null)
+        {
+            try { await JS.InvokeVoidAsync("arenaApp.pararDeObservar", fimPosts); }
+            catch (Exception) { }
+            referencia.Dispose();
+        }
+    }
+}

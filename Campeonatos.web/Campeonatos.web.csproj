@@ -21,6 +21,8 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.*" />
     <!-- QR code do telão (gera SVG localmente) -->
     <PackageReference Include="QRCoder" Version="1.6.0" />
+    <!-- Fotos das arenas: confere, gira, reduz e grava como JPEG (sem dados de GPS) -->
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.*" />
     <!-- Permite rodar o sistema como serviço do Windows (liga sozinho com o PC) -->
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.*" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.*">

@@ -44,8 +44,16 @@ public class ClassificacaoService
 
     // ================= Regra pura (sem banco) =================
 
-    // Ordem: vitórias > saldo de sets > saldo de pontos > confronto direto > nome
-    public static List<LinhaClassificacao> Ordenar(Dictionary<int, string> duplas, List<ResultadoJogo> jogos)
+    // Texto da regra para mostrar na tela
+    public static string TextoDesempate(CriterioDesempate criterio) => criterio == CriterioDesempate.SaldoEntreEmpatadas
+        ? "vitórias, saldo de pontos entre as empatadas, saldo de pontos no grupo, sorteio"
+        : "vitórias, saldo de sets, saldo de pontos, confronto direto";
+
+    // Regra antiga (Classico): vitórias > saldo de sets > saldo de pontos > confronto direto > nome
+    // Regra nova (SaldoEntreEmpatadas): vitórias > saldo de pontos só nos jogos entre as empatadas
+    //   (refaz só entre as que continuaram empatadas) > saldo de pontos no grupo > sorteio fixo
+    public static List<LinhaClassificacao> Ordenar(Dictionary<int, string> duplas, List<ResultadoJogo> jogos,
+        CriterioDesempate criterio = CriterioDesempate.Classico, int semente = 0)
     {
         var linhas = duplas.ToDictionary(d => d.Key, d => new LinhaClassificacao { DuplaCodigo = d.Key, Nome = d.Value });
 
@@ -62,6 +70,14 @@ public class ClassificacaoService
 
             if (j.Vencedor == j.DuplaA) { a.Vitorias++; b.Derrotas++; }
             else { b.Vitorias++; a.Derrotas++; }
+        }
+
+        if (criterio == CriterioDesempate.SaldoEntreEmpatadas)
+        {
+            var ordem = new List<LinhaClassificacao>();
+            foreach (var grupo in linhas.Values.GroupBy(l => l.Vitorias).OrderByDescending(g => g.Key))
+                ordem.AddRange(DesempatarPorSaldo(grupo.ToList(), jogos, semente));
+            return ordem;
         }
 
         // Agrupa quem empatou nos três primeiros critérios e desempata pelo confronto direto
@@ -95,10 +111,55 @@ public class ClassificacaoService
         return resultado;
     }
 
+    // Saldo de pontos só nos jogos entre as empatadas. Se ainda sobrar empate, refaz só entre as que
+    // continuaram empatadas (com 2, vira o jogo entre elas: sempre tem vencedor). Se a conta não separar
+    // ninguém (ex.: ainda não jogaram entre si), vale o saldo de pontos no grupo e, por último, o sorteio.
+    private static List<LinhaClassificacao> DesempatarPorSaldo(List<LinhaClassificacao> empatadas, List<ResultadoJogo> jogos, int semente)
+    {
+        if (empatadas.Count <= 1)
+            return empatadas;
+
+        var codigos = empatadas.Select(l => l.DuplaCodigo).ToHashSet();
+        var saldo = empatadas.ToDictionary(l => l.DuplaCodigo, _ => 0);
+        foreach (var j in jogos.Where(j => codigos.Contains(j.DuplaA) && codigos.Contains(j.DuplaB)))
+        {
+            saldo[j.DuplaA] += j.PontosA - j.PontosB;
+            saldo[j.DuplaB] += j.PontosB - j.PontosA;
+        }
+
+        var grupos = empatadas.GroupBy(l => saldo[l.DuplaCodigo]).OrderByDescending(g => g.Key).ToList();
+        if (grupos.Count == 1)
+            return empatadas
+                .OrderByDescending(l => l.SaldoPontos)
+                .ThenBy(l => Sorteio(semente, l.DuplaCodigo))
+                .ToList();
+
+        var ordem = new List<LinhaClassificacao>();
+        foreach (var grupo in grupos)
+            ordem.AddRange(DesempatarPorSaldo(grupo.ToList(), jogos, semente));
+        return ordem;
+    }
+
+    // Sorteio fixo: sempre o mesmo resultado para a mesma dupla no mesmo campeonato
+    // (a tabela é recalculada toda hora e não pode mudar de ordem sozinha)
+    private static ulong Sorteio(int semente, int duplaCodigo)
+    {
+        var x = ((ulong)(uint)semente << 32) ^ (uint)duplaCodigo;
+        x += 0x9E3779B97F4A7C15UL;
+        x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9UL;
+        x = (x ^ (x >> 27)) * 0x94D049BB133111EBUL;
+        return x ^ (x >> 31);
+    }
+
     // ================= Banco =================
 
     public static async Task<List<ClassificacaoChave>> CalcularAsync(CampeonatoContext db, int campeonatoCodigo)
     {
+        var criterio = await db.Campeonatos.AsNoTracking()
+            .Where(c => c.Codigo == campeonatoCodigo)
+            .Select(c => c.CriterioDesempate)
+            .FirstOrDefaultAsync();
+
         var chaves = await db.Chaves.AsNoTracking()
             .Where(c => c.CampeonatoCodigo == campeonatoCodigo)
             .OrderBy(c => c.Nome)
@@ -130,7 +191,7 @@ public class ClassificacaoService
                 .ToList();
 
             var nomes = duplas.Where(d => d.ChaveCodigo == chave.Codigo).ToDictionary(d => d.Codigo, d => d.Nome);
-            lista.Add(new ClassificacaoChave(chave.Codigo, chave.Nome, Ordenar(nomes, resultados),
+            lista.Add(new ClassificacaoChave(chave.Codigo, chave.Nome, Ordenar(nomes, resultados, criterio, campeonatoCodigo),
                 daChave.Count(p => p.Status != StatusPartida.Encerrada)));
         }
 

@@ -1,0 +1,152 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject FotoService Fotos
+
+@* Escolher fotos do celular/computador. O celular reduz a foto antes de enviar (js/arena.js)
+   e o servidor confere e grava de novo (FotoService). O visual fica com quem usa: ChildContent
+   recebe este componente (Itens, Remover). Para abrir a galeria use <label for="@x.IdEntrada">:
+   o celular (iPhone principalmente) só abre a galeria direto pelo toque da pessoa. *@
+<input type="file" accept="image/*" class="visually-hidden" id="@IdEntrada" @ref="entrada" multiple="@(Maximo > 1)" tabindex="-1" />
+@if (ComCamera)
+{
+    @* capture: abre direto a câmera do celular (tirar foto na hora) *@
+    <input type="file" accept="image/*" capture="environment" class="visually-hidden" id="@IdCamera" @ref="camera" tabindex="-1" />
+}
+@if (ChildContent is not null)
+{
+    @ChildContent(this)
+}
+
+@code {
+    public class Item
+    {
+        public int Id { get; init; }
+        public string Previa { get; init; } = string.Empty;
+        public FotoPronta? Pronta { get; set; }
+        public bool Falhou { get; set; }
+        public bool Processando => Pronta is null && !Falhou;
+    }
+
+    [Parameter] public TipoFoto Tipo { get; set; } = TipoFoto.Post;
+    [Parameter] public int Maximo { get; set; } = 1;
+
+    // "circulo" ou "quadrado": abre a tela de ajustar (arrastar e zoom) antes de enviar
+    [Parameter] public string? Recorte { get; set; }
+
+    // Mostra também o <input> que abre a câmera (use <label for="@x.IdCamera">)
+    [Parameter] public bool ComCamera { get; set; }
+    [Parameter] public RenderFragment<SeletorFotos>? ChildContent { get; set; }
+
+    // Avisa a tela sempre que a lista muda
+    [Parameter] public EventCallback OnMudou { get; set; }
+
+    private readonly List<Item> itens = new();
+    private ElementReference entrada;
+    private ElementReference camera;
+    private DotNetObjectReference<SeletorFotos>? referencia;
+
+    // id do <input type=file> (para o <label for>)
+    public string IdEntrada { get; } = $"fotos-{Guid.NewGuid():N}";
+    public string IdCamera { get; } = $"camera-{Guid.NewGuid():N}";
+
+    public IReadOnlyList<Item> Itens => itens;
+    public IReadOnlyList<FotoPronta> Prontas => itens.Where(i => i.Pronta is not null).Select(i => i.Pronta!).ToList();
+    public bool Ocupado => itens.Any(i => i.Processando);
+    public bool Cheio => itens.Count(i => !i.Falhou) >= Maximo;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            referencia = DotNetObjectReference.Create(this);
+            var maxLado = Tipo == TipoFoto.Perfil ? 1024 : 2048;
+            await JS.InvokeVoidAsync("arenaApp.ligarFotos", entrada, referencia, maxLado, Recorte);
+            if (ComCamera)
+                await JS.InvokeVoidAsync("arenaApp.ligarFotos", camera, referencia, maxLado, Recorte);
+        }
+    }
+
+    public async Task Abrir() => await JS.InvokeVoidAsync("arenaApp.clicar", entrada);
+
+    public async Task Remover(Item item)
+    {
+        itens.Remove(item);
+        if (item.Pronta is not null) Fotos.Descartar(item.Pronta.Temporario);
+        await SoltarAsync(item.Previa);
+        await OnMudou.InvokeAsync();
+    }
+
+    // Limpa tudo (ex.: depois de publicar)
+    public async Task Limpar()
+    {
+        foreach (var item in itens.ToList())
+            await SoltarAsync(item.Previa);
+        itens.Clear();
+        await OnMudou.InvokeAsync();
+    }
+
+    [JSInvokable]
+    public async Task<int> Comecou(int quantidade)
+    {
+        // Uma foto só (perfil/capa): a nova substitui a anterior
+        if (Maximo == 1)
+        {
+            foreach (var antigo in itens.ToList())
+                await Remover(antigo);
+            return 1;
+        }
+
+        itens.RemoveAll(i => i.Falhou);
+        return Math.Max(0, Maximo - itens.Count);
+    }
+
+    [JSInvokable]
+    public async Task<bool> FotoEscolhida(int id, string previa)
+    {
+        // O celular pode mandar de novo quando a conexão volta (depois da câmera): não duplica
+        if (itens.Any(i => i.Id == id))
+            return itens.Count(i => !i.Falhou) < Maximo;
+
+        var item = new Item { Id = id, Previa = previa };
+        itens.Add(item);
+        await InvokeAsync(StateHasChanged);
+        await OnMudou.InvokeAsync();
+
+        try
+        {
+            var dados = await JS.InvokeAsync<IJSStreamReference>("arenaApp.dadosFoto", id);
+            await using var fluxo = await dados.OpenReadStreamAsync(FotoService.TamanhoMaximoEnvio);
+            item.Pronta = await Fotos.ProcessarAsync(fluxo, Tipo);
+            item.Falhou = item.Pronta is null;
+            await dados.DisposeAsync();
+        }
+        catch (Exception ex) when (ex is not JSDisconnectedException and not TaskCanceledException)
+        {
+            item.Falhou = true;
+        }
+
+        await InvokeAsync(StateHasChanged);
+        await OnMudou.InvokeAsync();
+        return itens.Count(i => !i.Falhou) < Maximo;
+    }
+
+    [JSInvokable]
+    public async Task Terminou()
+    {
+        await InvokeAsync(StateHasChanged);
+        await OnMudou.InvokeAsync();
+    }
+
+    private async Task SoltarAsync(string previa)
+    {
+        try { await JS.InvokeVoidAsync("arenaApp.soltarPrevia", previa); }
+        catch (JSDisconnectedException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var item in itens)
+            await SoltarAsync(item.Previa);
+        referencia?.Dispose();
+    }
+}

@@ -22,6 +22,9 @@ public class CampeonatoFormulario
     [StringLength(150, ErrorMessage = "O local deve ter até 150 caracteres.")]
     public string? Local { get; set; }
 
+    // Arena onde acontece (opcional; tem que ser da mesma cidade)
+    public int? ArenaCodigo { get; set; }
+
     [Range(3, 10, ErrorMessage = "Cada chave deve ter entre 3 e 10 duplas.")]
     public int DuplasPorChave { get; set; } = 4;
 
